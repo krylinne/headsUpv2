@@ -1,0 +1,10 @@
+.build/
+*.app/
+*.zip
+.DS_Store
+*.dSYM/
+.swiftpm/
+Package.resolved
+*.key
+*.crt
+*.p12
