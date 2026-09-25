@@ -9,7 +9,7 @@ let bar = menuBar()
 let data = calendarDB(calendarName: "Calendar")  // ######################### schema flag
 
 //init the push
-let push = updater(barTarget : bar, DBTarget : data)
+let push = updater(barTarget : bar, DBSource : data)
 
 //start ticking
 let ticker = masterTick(pushTarget : push, DBTarget : data)

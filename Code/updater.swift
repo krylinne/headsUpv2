@@ -2,15 +2,15 @@ import Foundation
 
 final class updater{
   private let barRef: menuBar
-  private let DBRef: calendarDB
+  private let DBSource: calendarDB
   
-  init(barTarget bar: menuBar, DBTarget DB: calendarDB){
+  init(barTarget bar: menuBar, DBSource DB: calendarDB){
     self.barRef = bar
-    self.DBRef = DB
+    self.DBSource = DB
   }
   
   func update(){
-    barRef.setText(computeBarText(DBRef.eventPeriods))
+    barRef.setText(computeBarText(DBSource.eventPeriods))
     barRef.fire()
   }
 }
