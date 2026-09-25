@@ -10,3 +10,8 @@ struct eventAllDay{
   var name: String
   var date: Date
 }
+
+struct range{
+  var start: Int
+  var end: Int
+}
