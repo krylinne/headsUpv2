@@ -4,8 +4,12 @@ import AppKit
 let app = NSApplication.shared
 app.setActivationPolicy(.accessory)
 
+
+//start the dropdown
+let dropdown=menu()
+
 //start the bar and the data server
-let bar = menuBar()
+let bar = menuBar(dropdown: dropdown) // also attach the dropdown
 let data = calendarDB(calendarName: "Calendar")  // ######################### schema flag
 
 //init the push

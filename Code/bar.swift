@@ -15,10 +15,11 @@ final class menuBar{
     color ?? .labelColor
   }
   
-  init(text: String? = nil, color:NSColor? = nil){
+  init(dropdown: menu, text: String? = nil, color:NSColor? = nil){
     self.text = text ?? "menuBar is starting..."
     self.color = color
     self.frameWork = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
+    self.frameWork.menu = dropdown.frameWork
     fire()
   }
   
