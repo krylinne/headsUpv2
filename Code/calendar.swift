@@ -1,22 +1,27 @@
 import EventKit
 
 final class calendarDB{
-  //real vals
   let store = EKEventStore()
   private(set) var eventPeriods: [eventPeriod] = []
   private(set) var eventAllDays: [eventAllDay] = []
-  var calendarName: String? = nil
+  private var calendarIDList: [String] = []
   
-  //compute vals
   var authorized: Bool{
     return EKEventStore.authorizationStatus(for: EKEntityType.event) == .fullAccess
   }
   
-  init(calendarName: String? = nil){
-    self.calendarName = calendarName
-    //fire the auth request
+  init(calendarIDList: [String] = []){
+    self.calendarIDList = calendarIDList
     store.requestFullAccessToEvents(completion: errorHandle)
     refresh()
+  }
+  
+  func replaceIDs(newIDList: [String] = []){
+    calendarIDList = newIDList
+  }
+  
+  func getIDs()-> [String]{
+    return calendarIDList
   }
   
   func refresh(){
@@ -27,7 +32,7 @@ final class calendarDB{
       return
     }
     
-    //get the current date and date in 7 days
+    //find our date
     let now: Date = Date()
     let weekLater: Date = Calendar.current.date(byAdding: .day, value : 7, to: now) ?? now
     guard now != weekLater else {
@@ -35,53 +40,56 @@ final class calendarDB{
       return
     }
     
-    // find the calendar(s) to search in the store
+    
+    //our search list(after confirming it exists in device calendar)
     var searchScope: [EKCalendar] = []
-    for currentCalendar in store.calendars(for: EKEntityType.event){
-      if currentCalendar.title == calendarName{
-        searchScope.append(currentCalendar)
+    
+    for currentSearch in calendarIDList{
+      for currentCalendar in store.calendars(for: EKEntityType.event){
+        if currentCalendar.calendarIdentifier == currentSearch{
+          searchScope.append(currentCalendar)
+        }
       }
     }
-    if(searchScope.count > 1){
-      print("Warning, you've got \(searchScope.count) calendars, ya sure about this?")
-    }
-    else if(searchScope.count == 0){
-      print("No calendar found")
+    
+    if(searchScope.count == 0){
+      print("No calendar found for IDs")
       return
     }
     
-    //our search filter
+    //now we construct the filter to get events
     let filter = store.predicateForEvents(
-      withStart: now, 
-      end: weekLater, 
+      withStart: now,
+      end: weekLater,
       calendars: searchScope
     )
     
-    //now we get a list of events, and sort it
+    //we get the events, then sort it
     let raw = store.events(matching: filter)
     let sorted = raw.sorted(by: compareDate)
     
-    //store it for move into their respective vars
+    //now we prepare two temp lists for periods and alldays
     var tempPeriods: [eventPeriod] = []
     var tempAllDays: [eventAllDay] = []
     for currentItem in sorted{
       if(currentItem.isAllDay){
         tempAllDays.append(eventAllDay(
-          name: currentItem.title ?? "(untitled)", 
+          name: currentItem.title ?? "(untitled)",
           date: currentItem.startDate)
         )
       }
       else{
         tempPeriods.append(
-          eventPeriod(name: currentItem.title ?? "(untitled)", 
-          start: currentItem.startDate, 
-          end: currentItem.endDate)
+          eventPeriod(
+            name: currentItem.title ?? "(untitled)",
+            start: currentItem.startDate,
+            end: currentItem.endDate)
         )
       }
     }
     
-    //move in the refreshed items
-    eventPeriods=tempPeriods
-    eventAllDays=tempAllDays
+    //now we copy eveyrthing in 
+    eventPeriods = tempPeriods
+    eventAllDays = tempAllDays
   }
 }

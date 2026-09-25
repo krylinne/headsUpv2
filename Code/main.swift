@@ -1,28 +1,25 @@
 import AppKit
 
-//start the app
 let app = NSApplication.shared
 app.setActivationPolicy(.accessory)
 
+//create the DB first
+let calendars: [String] = ["C2121C8D-5977-404D-8C09-C4015662B640","62B4A906-3A3B-46EF-A1E2-8A2083716244","456C0193-D518-4184-B22D-8A5CB1B76872"]
+let data = calendarDB(calendarIDList: calendars)
 
-//start the dropdown
-let dropdown=menu()
-
-//start the bar and the data server
-let bar = menuBar(dropdown: dropdown) // also attach the dropdown
-let data = calendarDB(calendarName: "Calendar")  // ######################### schema flag
+//start the bar
+let bar = menuBar()
 
 //init the push
-let push = updater(barTarget : bar, DBSource : data)
+let push = updater(barTarget: bar, DBSource: data)
 
 //start ticking
-let ticker = masterTick(pushTarget : push, DBTarget : data)
+let ticker = masterTick(pushTarget: push, DBTarget: data)
 
-print("headsUp.v2 is starting...")
+print("headsUpv2 is starting...")
 
-//now we async to get a terminal entry point
 startDebug()
 
-//initiating handhoff
+data.refresh()
 bar.fire()
 app.run()

@@ -15,20 +15,18 @@ final class menuBar{
     color ?? .labelColor
   }
   
-  init(dropdown: menu, text: String? = nil, color:NSColor? = nil){
+  init(text: String? = nil, color:NSColor? = nil){
     self.text = text ?? "menuBar is starting..."
     self.color = color
     self.frameWork = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
-    self.frameWork.menu = dropdown.frameWork
     fire()
   }
-  
   
   func setText(_ newText : String?){
     text = newText
   }
   
-  func setColor(_ newColor: NSColor?){
+  func setColor(_ newColor : NSColor?){
     color = newColor
   }
   
@@ -37,13 +35,13 @@ final class menuBar{
     fire()
   }
   
-  func fireColor(_ newColor: NSColor?){
+  func fireColor(_ newColor : NSColor?){
     color = newColor
     fire()
   }
   
-  func fire(){ // fire will not be caled by setText and setColor, thats tick()'s job what we write later\
-    var descriptor: [NSAttributedString.Key: Any] = [:] // so basically descriptor is a list(dictionary) containing values for each key that NSAS might have.
+  func fire(){
+    var descriptor: [NSAttributedString.Key: Any] = [:]
     descriptor[.foregroundColor] = colorSafe
     frameWork.button?.attributedTitle = NSAttributedString(string: textSafe, attributes: descriptor)
   }
