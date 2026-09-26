@@ -16,12 +16,12 @@ final class mainMenu{
   let frameWork = NSMenu()
   let source: calendarDB
   let headerAllDay = NSMenuItem(
-      title: "All day events",
+      title: "---- All day events",
       action: #selector(openEvent(_:)),
       keyEquivalent: ""
     )
   let headerPeriod = NSMenuItem(
-      title: "Upcoming events",
+      title: "---- Upcoming events",
       action: #selector(openEvent(_:)),
       keyEquivalent: ""
     )
@@ -48,6 +48,10 @@ final class mainMenu{
     
     //attach the submenu
     headerCalendars.submenu = sub
+    
+    //add the icos
+    headerCalendars.image = NSImage(systemSymbolName: "list.bullet", accessibilityDescription: nil)
+    headerOpenCalendar.image = NSImage(systemSymbolName: "calendar", accessibilityDescription: nil)
     
     //make .target self for the click actions
     headerAllDay.target = self

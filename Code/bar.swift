@@ -50,39 +50,40 @@ final class menuBar{
     
     //event exists
     
-    //time to event
-    if(now < periodSafe.start){
+    
+    //lets refactor
+    
+    if now <= periodSafe.start {
       let remaining = periodSafe.start.timeIntervalSince(now)
-      setText("\(periodSafe.name) — in \(formatDuration(remaining))")
-      fire()
-      return
-    }
-    else{
-      let sinceStart = now.timeIntervalSince(periodSafe.start)
-      let untilEnd = periodSafe.end.timeIntervalSince(now)
-          
-      
-      if(sinceStart <= 30){ // first half minute after start
-        setText("\(periodSafe.name) — starting")
-        if(!isFlashing && !startFlash && sinceStart<=15){ 
+      if Int(remaining) <= 30 {
+        setText("\(periodSafe.name) - starting in \(formatDuration(remaining))")
+        if(!isFlashing && !startFlash && Int(remaining) <= 15){ 
           flash(15, .systemRed)
           startFlash = true
         }
       }
-      else if(untilEnd <= 30){ // last half minute before end
+      else{
+        setText("\(periodSafe.name) — starts in \(formatDuration(remaining))")
+      }
+    }
+    else if now <= periodSafe.end {
       let remaining = periodSafe.end.timeIntervalSince(now)
-        setText("\(periodSafe.name) — ending - in \(formatDuration(remaining))")
-        if(!isFlashing && !endFlash && untilEnd<=15){ 
+      if Int(remaining) <= 30 {
+        setText("\(periodSafe.name) - ending in \(formatDuration(remaining))")
+        if(!isFlashing && !endFlash && Int(remaining) <= 15){ 
           flash(15, .systemGreen)
           endFlash = true
         }
-      }   
-      else{ // middle of the event
-        setText("\(periodSafe.name) — ends in \(formatDuration(untilEnd))")
       }
-      fire()
-      return
+      else{
+        setText("\(periodSafe.name) — ends in \(formatDuration(remaining))")
+      }
     }
+    else{
+      setText("nothing for now")
+    }
+    fire()
+    return
   }
   
   func setText(_ newText : String?){
