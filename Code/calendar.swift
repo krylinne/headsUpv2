@@ -5,6 +5,15 @@ final class calendarDB{
   private(set) var eventPeriods: [eventPeriod] = []
   private(set) var eventAllDays: [eventAllDay] = []
   private var calendarIDList: [String] = []
+  private var calendarIDListAll: [String]{
+    var out: [String] = []
+    for current in store.calendars(for: .event){
+      out.append(current.calendarIdentifier)
+    }
+    return out
+  }
+  
+  
   
   var authorized: Bool{
     return EKEventStore.authorizationStatus(for: EKEntityType.event) == .fullAccess
@@ -18,10 +27,43 @@ final class calendarDB{
   
   func replaceIDs(newIDList: [String] = []){
     calendarIDList = newIDList
+    refresh()
   }
   
   func getIDs()-> [String]{
     return calendarIDList
+  }
+  
+  func useID(_ ID: String){
+    if(calendarIDListAll.contains(ID)){
+      if(!calendarIDList.contains(ID)){
+        calendarIDList.append(ID)
+        refresh()
+      }
+      else{
+        print("Calendar with ID \(ID) already selected")
+      }
+    }
+    else{
+      print("No calendar with ID \(ID)")
+    }
+  }
+  
+  func removeID(_ ID: String){
+    if(calendarIDListAll.contains(ID)){
+      if(calendarIDList.contains(ID)){
+        calendarIDList.removeAll(where: {element in 
+          element == ID
+        })
+        refresh()
+      }
+      else{
+        print("Calendar with ID \(ID) not selected")
+      }
+    }
+    else{
+      print("No calendar with ID \(ID)")
+    }
   }
   
   func refresh(){
@@ -40,12 +82,12 @@ final class calendarDB{
       return
     }
     
-    
     //our search list(after confirming it exists in device calendar)
     var searchScope: [EKCalendar] = []
     
+    let allCalendars = store.calendars(for: EKEntityType.event)
     for currentSearch in calendarIDList{
-      for currentCalendar in store.calendars(for: EKEntityType.event){
+      for currentCalendar in allCalendars{
         if currentCalendar.calendarIdentifier == currentSearch{
           searchScope.append(currentCalendar)
         }
@@ -74,17 +116,20 @@ final class calendarDB{
     for currentItem in sorted{
       if(currentItem.isAllDay){
         tempAllDays.append(eventAllDay(
+          ID: currentItem.eventIdentifier ?? "",
           name: currentItem.title ?? "(untitled)",
-          date: currentItem.startDate)
-        )
+          location: currentItem.location,
+          date: currentItem.startDate
+        ))
       }
       else{
-        tempPeriods.append(
-          eventPeriod(
-            name: currentItem.title ?? "(untitled)",
-            start: currentItem.startDate,
-            end: currentItem.endDate)
-        )
+        tempPeriods.append(eventPeriod(
+          ID: currentItem.eventIdentifier ?? "",
+          name: currentItem.title ?? "(untitled)",
+          location: currentItem.location,
+          start: currentItem.startDate,
+          end: currentItem.endDate
+        ))
       }
     }
     

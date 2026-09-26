@@ -1,12 +1,12 @@
 import Foundation
 
 class masterTick{
-  private let pushRef: updater
+  private let pushRef: barUpdater
   private let DBRef: calendarDB
   var pushTicker: Timer?
   var DBTicker: Timer?
   
-  init(pushTarget push: updater, DBTarget DB: calendarDB){
+  init(pushTarget push: barUpdater, DBTarget DB: calendarDB){
     self.pushRef = push
     self.DBRef = DB
     tick()
