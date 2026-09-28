@@ -2,11 +2,18 @@ import AppKit
 
 final class menuBar{
   //base vars
+  
+  //basic text
   private var text: String?
   private var color: NSColor?
+  
+  //flashing
   private var startFlash: Bool = false
   private var endFlash: Bool = false
   private var lastEventID: String? = nil
+  
+  //progress
+  private var progress: Double?
   
   //objects
   private var flashTicker: Timer?
@@ -21,6 +28,10 @@ final class menuBar{
     color ?? .labelColor
   }
   
+  private var progressSafe: Double{
+    progress ?? 0
+  }
+  
   var isFlashing: Bool{
     return flashTicker != nil
   }
@@ -28,6 +39,7 @@ final class menuBar{
   init(menu: NSMenu, text: String? = nil, color:NSColor? = nil){
     self.text = text ?? "menuBar is starting..."
     self.color = color
+    self.progress = 0
     self.frameWork = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
     self.frameWork.menu = menu
     fire()
@@ -36,7 +48,7 @@ final class menuBar{
   func computeSetText(_ period : eventPeriod?){
     guard let periodSafe = period else{
       setText("nothing for now")
-      fire()
+      // fire()
       return
     }
     
@@ -47,11 +59,6 @@ final class menuBar{
     }
     
     let now = Date()
-    
-    //event exists
-    
-    
-    //lets refactor
     
     if now <= periodSafe.start {
       let remaining = periodSafe.start.timeIntervalSince(now)
@@ -82,8 +89,12 @@ final class menuBar{
     else{
       setText("nothing for now")
     }
-    fire()
+    // fire()
     return
+  }
+  
+  func setProgress(_ newProgress: Double?){
+    progress = max(0, min(1, newProgress ?? 0))
   }
   
   func setText(_ newText : String?){
@@ -130,8 +141,19 @@ final class menuBar{
   }
   
   func fire(){
-    var descriptor: [NSAttributedString.Key: Any] = [:]
-    descriptor[.foregroundColor] = colorSafe
-    frameWork.button?.attributedTitle = NSAttributedString(string: textSafe, attributes: descriptor)
+    let full = textSafe
+    let filled = Int(progressSafe * Double(full.count))
+    
+    let head = String(full.prefix(filled))
+    let tail = String(full.dropFirst(filled))
+    
+    let base: [NSAttributedString.Key: Any] = [.foregroundColor: colorSafe]
+    var underlined: [NSAttributedString.Key: Any] = base
+    underlined[.underlineStyle] = NSUnderlineStyle.single.rawValue
+    
+    let out = NSMutableAttributedString(string: head, attributes: underlined)
+    out.append(NSAttributedString(string: tail, attributes: base))
+    
+    frameWork.button?.attributedTitle = out
   }
 }

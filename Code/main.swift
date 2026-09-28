@@ -24,5 +24,6 @@ print("headsUpv2 is starting...")
 startDebug()
 
 data.refresh()
+//bar.setProgress(0.5)
 bar.fire()
 app.run()

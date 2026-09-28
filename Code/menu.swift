@@ -131,7 +131,7 @@ final class mainMenu{
   }
 }
 
-final class subMenu{
+final class subMenu{  //feature flag "no calendars selected / fiting criteria found"
   let frameWork = NSMenu()
   private let source: calendarDB
   var onToggle: (() -> Void)?

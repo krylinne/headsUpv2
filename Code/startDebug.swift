@@ -4,10 +4,11 @@ import AppKit
 func startDebug(){
   DispatchQueue.global().async{
     while let line = readLine(){
-      let cmd = line.trimmingCharacters(in: .whitespaces)
+      let parts = line.trimmingCharacters(in: .whitespaces).split(separator: " ").map(String.init)
+      let head = parts.first ?? ""
       
       DispatchQueue.main.async{
-        switch cmd{
+        switch head{
         case "-today":
           dumpToday()
         case "-all":
@@ -15,16 +16,24 @@ func startDebug(){
         case "-quit":
           NSApp.terminate(nil)
         case "-cals":
-            print("=== calendars ===")
-            for c in data.store.calendars(for: .event){
-                print("  \(c.title)")
-                print("    id: \(c.calendarIdentifier)")
-                print("    source: \(c.source.title)")
-            }
+          print("=== calendars ===")
+          for c in data.store.calendars(for: .event){
+            print("  \(c.title)")
+            print("    id: \(c.calendarIdentifier)")
+            print("    source: \(c.source.title)")
+          }
+        case "-progress":
+          if parts.count >= 2, let val = Double(parts[1]){
+            bar.setProgress(val)
+            bar.fire()
+            print("[debug] progress set to \(val)")
+          }
+          else{
+            print("[debug] usage: -progress <0.0-1.0>")
+          }
         default:
-          print("unknown: \(cmd) — try -today, -all, -quit")
+          print("unknown: \(head) — try -today, -all, -progress, -quit")
         }
-        
       }
     }
   }

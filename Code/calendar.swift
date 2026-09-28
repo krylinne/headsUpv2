@@ -13,8 +13,6 @@ final class calendarDB{
     return out
   }
   
-  
-  
   var authorized: Bool{
     return EKEventStore.authorizationStatus(for: EKEntityType.event) == .fullAccess
   }
@@ -67,7 +65,7 @@ final class calendarDB{
   }
   
   func refresh(){
-    //bail if no auth
+    //so we have auth
     guard authorized else {
       eventPeriods = []
       eventAllDays = []
@@ -76,65 +74,14 @@ final class calendarDB{
     
     //find our date
     let now: Date = Date()
-    let weekLater: Date = Calendar.current.date(byAdding: .day, value : 7, to: now) ?? now
-    guard now != weekLater else {
-      print("date failure --no events updated")
-      return
-    }
     
     //our search list(after confirming it exists in device calendar)
     var searchScope: [EKCalendar] = []
+    searchScope = verifiedCalendars(allCalendars: store.calendars(for: EKEntityType.event), searchCalendars: calendarIDList)
     
-    let allCalendars = store.calendars(for: EKEntityType.event)
-    for currentSearch in calendarIDList{
-      for currentCalendar in allCalendars{
-        if currentCalendar.calendarIdentifier == currentSearch{
-          searchScope.append(currentCalendar)
-        }
-      }
-    }
+    let raw = assembleEvents(now, searchScope, store)
     
-    if(searchScope.count == 0){
-      print("No calendar found for IDs")
-      return
-    }
-    
-    //now we construct the filter to get events
-    let filter = store.predicateForEvents(
-      withStart: now,
-      end: weekLater,
-      calendars: searchScope
-    )
-    
-    //we get the events, then sort it
-    let raw = store.events(matching: filter)
-    let sorted = raw.sorted(by: compareDate)
-    
-    //now we prepare two temp lists for periods and alldays
-    var tempPeriods: [eventPeriod] = []
-    var tempAllDays: [eventAllDay] = []
-    for currentItem in sorted{
-      if(currentItem.isAllDay){
-        tempAllDays.append(eventAllDay(
-          ID: currentItem.eventIdentifier ?? "",
-          name: currentItem.title ?? "(untitled)",
-          location: currentItem.location,
-          date: currentItem.startDate
-        ))
-      }
-      else{
-        tempPeriods.append(eventPeriod(
-          ID: currentItem.eventIdentifier ?? "",
-          name: currentItem.title ?? "(untitled)",
-          location: currentItem.location,
-          start: currentItem.startDate,
-          end: currentItem.endDate
-        ))
-      }
-    }
-    
-    //now we copy eveyrthing in 
-    eventPeriods = tempPeriods
-    eventAllDays = tempAllDays
+    //time to move stuff in
+    writeEvents(periodList : &eventPeriods, allDayList: &eventAllDays, eventList: raw)
   }
 }

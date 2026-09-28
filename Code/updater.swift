@@ -12,8 +12,9 @@ final class barUpdater{
   }
   
   func update(){
-    // barRef.computeSetText(computeBarText(nextEvent()))
-    barRef.computeSetText(nextEvent())
+    let p = nextEvent()
+    barRef.computeSetText(p)
+    // barRef.setProgress(computeProgress(p))
     barRef.fire()
     menuRef.main.refresh()
   }
