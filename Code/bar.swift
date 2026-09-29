@@ -1,19 +1,20 @@
 import AppKit
 
-final class menuBar{
+final class bar{
   //base vars
   
-  //basic text
+  //basic property
   private var text: String?
   private var color: NSColor?
   
-  //flashing
-  private var startFlash: Bool = false
-  private var endFlash: Bool = false
-  private var lastEventID: String? = nil
+  //flash
+  private var flashing: flashState?
   
   //progress
-  private var progress: Double?
+  private var progress: progressState?
+    
+  //calendarRef
+  let calendarRef: calendar
   
   //objects
   private var flashTicker: Timer?
@@ -28,73 +29,44 @@ final class menuBar{
     color ?? .labelColor
   }
   
-  private var progressSafe: Double{
-    progress ?? 0
+  private var progressSafe: progressState{
+    progress ?? progressState(progress:0, color:.labelColor)
   }
   
   var isFlashing: Bool{
     return flashTicker != nil
   }
   
-  init(menu: NSMenu, text: String? = nil, color:NSColor? = nil){
+  init(source: calendar, menu: NSMenu, text: String? = nil, color:NSColor? = nil){
+    self.calendarRef=source
+    self.flashing = nil
     self.text = text ?? "menuBar is starting..."
     self.color = color
-    self.progress = 0
+    self.progress = progressState(progress:0,color:.labelColor)
     self.frameWork = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
     self.frameWork.menu = menu
     fire()
   }
   
-  func computeSetText(_ period : eventPeriod?){
-    guard let periodSafe = period else{
-      setText("nothing for now")
-      // fire()
-      return
-    }
-    
-    if(periodSafe.ID != lastEventID){
-      lastEventID = periodSafe.ID
-      startFlash = false
-      endFlash = false
-    }
-    
-    let now = Date()
-    
-    if now <= periodSafe.start {
-      let remaining = periodSafe.start.timeIntervalSince(now)
-      if Int(remaining) <= 30 {
-        setText("\(periodSafe.name) - starting in \(formatDuration(remaining))")
-        if(!isFlashing && !startFlash && Int(remaining) <= 15){ 
-          flash(15, .systemRed)
-          startFlash = true
-        }
-      }
-      else{
-        setText("\(periodSafe.name) — starts in \(formatDuration(remaining))")
-      }
-    }
-    else if now <= periodSafe.end {
-      let remaining = periodSafe.end.timeIntervalSince(now)
-      if Int(remaining) <= 30 {
-        setText("\(periodSafe.name) - ending in \(formatDuration(remaining))")
-        if(!isFlashing && !endFlash && Int(remaining) <= 15){ 
-          flash(15, .systemGreen)
-          endFlash = true
-        }
-      }
-      else{
-        setText("\(periodSafe.name) — ends in \(formatDuration(remaining))")
-      }
-    }
-    else{
-      setText("nothing for now")
-    }
-    // fire()
+  func refresh(){
+    let prevPeriod: eventPeriod? = calendarRef.prevEvent()
+    let nextPeriod: eventPeriod? = calendarRef.nextEvent()
+    setText(computeText(nextPeriod))
+    setFlash(computeFlash(nextPeriod))
+    setProgress(progressStateCompute(prevPeriod, nextPeriod))
+    fire()
     return
   }
   
-  func setProgress(_ newProgress: Double?){
-    progress = max(0, min(1, newProgress ?? 0))
+  func setProgress(_ newProgress: progressState){
+    progress = progressState(
+      progress: max(0, min(1, newProgress.progress)),
+      color: newProgress.color
+    )
+  }
+  
+  func setFlash(_ newFlash: flashState?){
+    flashing = newFlash
   }
   
   func setText(_ newText : String?){
@@ -105,21 +77,32 @@ final class menuBar{
     color = newColor
   }
   
+  func fireFlash(_ newFlash: flashState?){
+    setFlash(newFlash)
+    fire()
+  }
+  
   func fireText(_ newText : String?){
-    text = newText
+    setText(newText)
     fire()
   }
   
   func fireColor(_ newColor : NSColor?){
-    color = newColor
+    setColor(newColor)
     fire()
   }
   
   func flash(_ seconds : Int, _ color1 : NSColor , _ color2 : NSColor? = nil){
     var flashStep: Int = 1
     
+    guard seconds >= 1 else{
+      return
+    }
+    
+    //close if already flashing.
     flashTicker?.invalidate()
     
+    let restoreColor: NSColor? = color
     let first = color1
     let second = color2 ?? self.colorSafe
     
@@ -136,24 +119,26 @@ final class menuBar{
       if(flashStep>seconds*2){
         self.flashTicker?.invalidate()
         self.flashTicker = nil
+        self.setColor(restoreColor)
       }
     }
   }
   
   func fire(){
-    let full = textSafe
-    let filled = Int(progressSafe * Double(full.count))
-    
-    let head = String(full.prefix(filled))
-    let tail = String(full.dropFirst(filled))
-    
-    let base: [NSAttributedString.Key: Any] = [.foregroundColor: colorSafe]
-    var underlined: [NSAttributedString.Key: Any] = base
-    underlined[.underlineStyle] = NSUnderlineStyle.single.rawValue
-    
-    let out = NSMutableAttributedString(string: head, attributes: underlined)
-    out.append(NSAttributedString(string: tail, attributes: base))
-    
-    frameWork.button?.attributedTitle = out
+    frameWork.button?.attributedTitle = renderBarProgress(textSafe,progressSafe.progress,colorSafe,progressSafe.color)
+    flashStateInterpret()
   }
+  
+  func flashStateInterpret(){
+    guard !isFlashing else{
+      return
+    }
+    if let flashingSafe = flashing {
+      flash(flashingSafe.time, flashingSafe.color)
+    }
+  }
+  
+  // func refresh(){
+  //   refresh(calendarRef.prevEvent(),calendarRef.nextEvent()) // for now we'll need to pass anyway when progress bar rolls around
+  // }
 }

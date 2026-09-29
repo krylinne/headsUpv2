@@ -3,27 +3,21 @@ import AppKit
 let app = NSApplication.shared
 app.setActivationPolicy(.accessory)
 
-//create the DB first
-let calendars: [String] = ["C2121C8D-5977-404D-8C09-C4015662B640","62B4A906-3A3B-46EF-A1E2-8A2083716244","456C0193-D518-4184-B22D-8A5CB1B76872"]
-let data = calendarDB(calendarIDList: calendars)
+//define some consts
+let flashWindow: Int = 15
 
-//start the Menu
-let dropdown = menu(source: data)
+// initialize components
+let calendarIDs: [String] = []
+let appCalendar = calendar(calendarIDList: calendarIDs)
+let appMenu = menu(source: appCalendar)
+let appBar = bar(source: appCalendar, menu: appMenu.main.frameWork)
 
-//start the bar
-let bar = menuBar(menu: dropdown.main.frameWork)
-
-//init the push
-let push = barUpdater(barTarget: bar, menuTarget: dropdown, DBSource: data)
-
-//start ticking
-let ticker = masterTick(pushTarget: push, DBTarget: data)
+let ticker = appTicker(appBar,appMenu,appCalendar)
+ticker.tick()
 
 print("headsUpv2 is starting...")
-
 startDebug()
 
-data.refresh()
-//bar.setProgress(0.5)
-bar.fire()
+appCalendar.refresh()
+appBar.fire()
 app.run()

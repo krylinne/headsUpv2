@@ -1,4 +1,5 @@
 import Foundation
+import AppKit
 
 struct eventPeriod{
   var ID: String
@@ -30,4 +31,14 @@ struct eventAllDay{
 struct range{
   var start: Int
   var end: Int
+}
+
+struct flashState{
+  var color: NSColor
+  var time: Int
+}
+
+struct progressState{
+  var progress: Double
+  var color: NSColor
 }

@@ -3,25 +3,29 @@ import AppKit
 final class menu{
   let main: mainMenu
   let sub: subMenu
-  init(source: calendarDB){
+  init(source: calendar){
     sub = subMenu(source)
     main = mainMenu(source, sub.frameWork)
     sub.onToggle = { [weak main] in main?.refresh() }
   }
+  func refresh(){
+    main.refresh()
+    sub.refresh()
+  }
 }
 
 final class mainMenu{
-  private var lastSig: String = ""
+  private var lastSignature: String? = nil
   
   let frameWork = NSMenu()
-  let source: calendarDB
+  let calendarRef: calendar
   let headerAllDay = NSMenuItem(
-      title: "---- All day events",
+      title: "All day events",
       action: #selector(openEvent(_:)),
       keyEquivalent: ""
     )
   let headerPeriod = NSMenuItem(
-      title: "---- Upcoming events",
+      title: "Upcoming events",
       action: #selector(openEvent(_:)),
       keyEquivalent: ""
     )
@@ -40,14 +44,16 @@ final class mainMenu{
       action: #selector(NSApplication.terminate(_:)),
       keyEquivalent: "q"
     )
+  let headerAllDaySeparator = NSMenuItem.separator()
+  let headerPeriodSeparator = NSMenuItem.separator()
   
   //initialization
-  init(_ source: calendarDB, _ sub: NSMenu){
+  init(_ source: calendar, _ attach: NSMenu){
     //set the source
-    self.source = source
+    calendarRef = source
     
     //attach the submenu
-    headerCalendars.submenu = sub
+    headerCalendars.submenu = attach
     
     //add the icos
     headerCalendars.image = NSImage(systemSymbolName: "list.bullet", accessibilityDescription: nil)
@@ -64,11 +70,9 @@ final class mainMenu{
   
   func refresh(){
     //check if its changed
-    var sig = ""
-    for d in source.eventAllDays{ sig += "A|\(d.name)|\(d.date.timeIntervalSince1970);" }
-    for p in source.eventPeriods{ sig += "P|\(p.name)|\(p.start.timeIntervalSince1970);" }
-    if(sig == lastSig){ return }
-    lastSig = sig
+    let signature = calendarRef.signature()
+    if(signature == lastSignature){ return }
+    lastSignature = signature
     
     //clear
     frameWork.removeAllItems()
@@ -76,8 +80,10 @@ final class mainMenu{
     //now add the components
     frameWork.addItem(headerCalendars)
     
+    frameWork.addItem(headerAllDaySeparator)
     frameWork.addItem(headerAllDay)
-    for currentAllDay in source.eventAllDays{
+    var any: Bool = false
+    for currentAllDay in calendarRef.eventAllDays{
       var entryText:String = currentAllDay.name
       if let location = currentAllDay.location {
         entryText += " - \(location)"
@@ -88,12 +94,25 @@ final class mainMenu{
         keyEquivalent: ""
       )
       item.target = self
-      item.representedObject = currentAllDay.ID
+      item.representedObject = iCalURLGenerate(currentAllDay.date, true, currentAllDay.ID)
       frameWork.addItem(item)
+      any = true
     }
     
+    if !any {
+      let item = NSMenuItem(
+        title: "No all-day events today",
+        action: nil,
+        keyEquivalent: ""
+      )
+      item.isEnabled = false
+      frameWork.addItem(item)
+    } 
+    
+    frameWork.addItem(headerPeriodSeparator)
     frameWork.addItem(headerPeriod)
-    for currentPeriod in source.eventPeriods{
+    any = false
+    for currentPeriod in calendarRef.futurePeriods{
       var entryText:String = "\(currentPeriod.name) - \(currentPeriod.startTime) to \(currentPeriod.endTime)"
       if let location = currentPeriod.location {
         entryText += " - \(location)"
@@ -104,10 +123,21 @@ final class mainMenu{
         keyEquivalent: ""
       )
       item.target = self
-      item.representedObject = currentPeriod.ID
+      item.representedObject = iCalURLGenerate(currentPeriod.start, false, currentPeriod.ID)
       frameWork.addItem(item)
+      any = true
     }
     
+    if !any {
+      let item = NSMenuItem(
+        title: "No period events today",
+        action: nil,
+        keyEquivalent: ""
+      )
+      item.isEnabled = false
+      frameWork.addItem(item)
+    } 
+       
     frameWork.addItem(headerOpenCalendar)
     
     frameWork.addItem(headerQuit)
@@ -118,26 +148,23 @@ final class mainMenu{
   }
   
   @objc private func openEvent(_ sender: NSMenuItem){
-    guard let id = sender.representedObject as? String, !id.isEmpty else {
-      // fallback: just open Calendar
+    guard let urlString = sender.representedObject as? String,
+          !urlString.isEmpty,
+          let url = URL(string: urlString) else {
       NSWorkspace.shared.open(URL(string: "ical://")!)
       return
     }
-    
-    let urlString = "ical://ekevent/\(id)?method=show&options=more"
-    if let url = URL(string: urlString){
-      NSWorkspace.shared.open(url)
-    }
+    NSWorkspace.shared.open(url)
   }
 }
 
 final class subMenu{  //feature flag "no calendars selected / fiting criteria found"
   let frameWork = NSMenu()
-  private let source: calendarDB
+  private let calendarRef: calendar
   var onToggle: (() -> Void)?
   
-  init(_ source: calendarDB){
-    self.source = source
+  init(_ source: calendar){
+    calendarRef = source
     refresh()
   }
   
@@ -145,9 +172,9 @@ final class subMenu{  //feature flag "no calendars selected / fiting criteria fo
     frameWork.removeAllItems()
     
     var assign: Int = 0
-    let selectedIDs = source.getIDs()
+    let selectedIDs = calendarRef.getIDs()
     
-    for current in source.store.calendars(for: .event){
+    for current in calendarRef.store.calendars(for: .event){
       var key: String = ""
       if assign < 10 {
         key = "\(assign)"
@@ -172,11 +199,11 @@ final class subMenu{  //feature flag "no calendars selected / fiting criteria fo
   @objc private func toggle(_ sender: NSMenuItem){    // ← new
     guard let id = sender.representedObject as? String else { return }
     
-    if(source.getIDs().contains(id)){
-      source.removeID(id)
+    if(calendarRef.getIDs().contains(id)){
+      calendarRef.removeID(id)
     }
     else{
-      source.useID(id)
+      calendarRef.useID(id)
     }
     
     refresh()

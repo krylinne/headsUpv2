@@ -1,5 +1,6 @@
 import Foundation
 import EventKit
+import AppKit
 
 func errorHandle(_ clear: Bool, _ error: Error?){
   if error != nil{
@@ -7,8 +8,12 @@ func errorHandle(_ clear: Bool, _ error: Error?){
   }
 }
 
-func compareDate(_ a:EKEvent, _ b: EKEvent) -> Bool {
+func compareStartDateAscending(_ a:EKEvent, _ b: EKEvent) -> Bool {
   return a.startDate < b.startDate
+}
+
+func compareEndDateDescending(_ a:EKEvent, _ b: EKEvent) -> Bool {
+  return a.endDate > b.endDate
 }
 
 func formatDuration(_ seconds: Double) -> String{
@@ -24,15 +29,161 @@ func formatDuration(_ seconds: Double) -> String{
   return "\(seconds)s"
 }
 
-func oneDayFilter(_ now: Date, _ searchScope: [EKCalendar], _ store: EKEventStore) -> NSPredicate{
+func computeText(_ period : eventPeriod?) -> String{
+  guard let periodSafe = period else{
+    return "nothing for now"
+  }
+  
+  let now = Date()
+  
+  if now <= periodSafe.start {
+    let remaining = periodSafe.start.timeIntervalSince(now)
+    if Int(remaining) == 0 {
+      return "\(periodSafe.name) - starting now"
+    }
+    if Int(remaining) <= 30 {
+      return "\(periodSafe.name) - starting in \(formatDuration(remaining))"
+    }
+    else{
+      return "\(periodSafe.name) — starts in \(formatDuration(remaining))"
+    }
+  }
+  else if now <= periodSafe.end {
+    let remaining = periodSafe.end.timeIntervalSince(now)
+    if Int(remaining) == 0 {
+      return "\(periodSafe.name) - ending now"
+    }
+    else if Int(remaining) <= 30 {
+      return "\(periodSafe.name) - ending in \(formatDuration(remaining))"
+    }
+    else{
+      return "\(periodSafe.name) — ends in \(formatDuration(remaining))"
+    }
+  }
+  else{
+    return "nothing for now"
+  }
+}
+
+func computeFlash(_ period : eventPeriod?) -> flashState?{
+  guard let periodSafe = period else{
+    return nil
+  }
+  
+  let now = Date()
+  
+  if now <= periodSafe.start {
+    let remaining = Int(periodSafe.start.timeIntervalSince(now))
+    if remaining <= flashWindow && remaining != 0{
+      return flashState(color: .systemRed, time:remaining)
+    }
+  }
+  else if now <= periodSafe.end {
+    let remaining = Int(periodSafe.end.timeIntervalSince(now))
+    if remaining <= flashWindow && remaining != 0{
+      return flashState(color: .systemGreen, time:remaining)
+    }
+  }
+  
+  return nil
+}
+
+func progressCalculate(_ elapsed: Double, _ total: Double) -> Double{
+  let cap: Double = 4 * 3600
+  
+  let effectiveTotal: Double
+  let effectiveElapsed: Double
+  
+  if total > cap {
+    let offset = total - cap
+    if elapsed <= offset {
+      return 0
+    }
+    effectiveElapsed = elapsed - offset
+    effectiveTotal = cap
+  }
+  else {
+    effectiveElapsed = elapsed
+    effectiveTotal = total
+  }
+  
+  guard effectiveTotal > 0 else { return 0 }
+  return effectiveElapsed / effectiveTotal
+}
+
+func progressStateEvaluate(_ value: Double, _ gap: Bool) -> progressState{
+  if(gap){
+    if(value <= 0.5){
+      return progressState(progress: value, color: .systemGreen)
+    }
+    else if(value <= 0.75){
+      return progressState(progress: value, color: .systemYellow)
+    }
+    else if(value <= 0.9){
+      return progressState(progress: value, color: .systemOrange)
+    }
+    else{
+      return progressState(progress: value, color: .systemRed)
+    }
+  }
+  else{
+    if(value <= 0.75){
+      return progressState(progress: value, color: .labelColor)
+    }
+    else if(value <= 0.9){
+      return progressState(progress: value, color: .systemBlue)
+    }
+    else{
+      return progressState(progress: value, color: .systemGreen)
+    }
+  }
+}
+
+func progressStateCompute(_ prevPeriod : eventPeriod?, _ nextPeriod : eventPeriod?) -> progressState{
+  let defaultState = progressState(progress: 0, color: .labelColor)
+  
+  guard let prev = prevPeriod, let next = nextPeriod else {
+    return defaultState
+  }
+  
+  let now = Date()
+  
+  //inside an event — prev and next point to the same running event
+  var value: Double = 0
+  if prev.start == next.start {
+    let total = next.end.timeIntervalSince(next.start)
+    guard total > 0 else { return defaultState }
+    let elapsed = now.timeIntervalSince(next.start)
+    value = progressCalculate(elapsed,total)
+    return progressStateEvaluate(value,false)
+  }
+  else{
+    //in a gap — prev is the last ended event, next is the upcoming one
+    let total = next.start.timeIntervalSince(prev.end)
+    guard total > 0 else { return defaultState }
+    let elapsed = now.timeIntervalSince(prev.end)
+    value = progressCalculate(elapsed,total)
+    return progressStateEvaluate(value,true)
+  }
+  
+}
+
+func daysFilter(_ from: Date, _ searchScope: [EKCalendar], _ store: EKEventStore, _ days: Int = 1) -> NSPredicate{
   let cal = Calendar.current
-  let startOfDay = cal.startOfDay(for: now)
-  let startOfNextDay = cal.date(byAdding: .day, value: 1, to: startOfDay) ?? startOfDay
+  let startOfDay = cal.startOfDay(for: from)
+  let startOfNextDay = cal.date(byAdding: .day, value: days, to: startOfDay) ?? startOfDay
   return store.predicateForEvents(
     withStart: startOfDay,
     end: startOfNextDay,
     calendars: searchScope
   )
+}
+
+func getDays(_ from: Date, _ searchScope: [EKCalendar], _ store: EKEventStore, _ days: Int = 1) -> [EKEvent]{
+  guard !searchScope.isEmpty else{
+    return []
+  }
+  return store.events(matching: daysFilter(from, searchScope, store , days))
 }
 
 func verifiedCalendars(allCalendars store: [EKCalendar] , searchCalendars selected: [String]) -> [EKCalendar]{
@@ -52,11 +203,11 @@ func writeEvents(periodList writePeriods: inout [eventPeriod], allDayList writeA
   writePeriods.removeAll()
   writeAllDays.removeAll()
   
-  let sorted = raw.sorted(by: compareDate)
+  let sorted = raw.sorted(by: compareStartDateAscending)
   for currentItem in sorted{
     if(currentItem.isAllDay){
       writeAllDays.append(eventAllDay(
-        ID: currentItem.eventIdentifier ?? "",
+        ID: currentItem.calendarItemIdentifier,
         name: currentItem.title ?? "(untitled)",
         location: currentItem.location,
         date: currentItem.startDate
@@ -64,7 +215,7 @@ func writeEvents(periodList writePeriods: inout [eventPeriod], allDayList writeA
     }
     else{
       writePeriods.append(eventPeriod(
-        ID: currentItem.eventIdentifier ?? "",
+        ID: currentItem.calendarItemIdentifier,
         name: currentItem.title ?? "(untitled)",
         location: currentItem.location,
         start: currentItem.startDate,
@@ -74,56 +225,39 @@ func writeEvents(periodList writePeriods: inout [eventPeriod], allDayList writeA
   }
 }
 
-func getToday(_ now: Date, _ searchScope: [EKCalendar], _ store: EKEventStore) -> [EKEvent]{
-  return store.events(matching: oneDayFilter(now, searchScope, store))
-}
 
 func lastEndBefore(_ now: Date, _ searchScope: [EKCalendar], _ store: EKEventStore) -> EKEvent?{
   let cal = Calendar.current
-  let startOfDay = cal.startOfDay(for: now)
-  guard let weekBack = cal.date(byAdding: .day, value: -7, to: startOfDay) else { return nil }
+  guard let weekBack = cal.date(byAdding: .day, value: -7, to: now) else { return nil }
   
-  let filter = store.predicateForEvents(
-    withStart: weekBack,
-    end: startOfDay,
-    calendars: searchScope
-  )
-  let events = store.events(matching: filter)
+  let events = getDays(weekBack, searchScope, store, 7).sorted(by: compareEndDateDescending)
+  let startOfToday = cal.startOfDay(for: now)
   
-  var latest: EKEvent? = nil
-  for e in events{
-    if e.endDate <= startOfDay{
-      if latest == nil || e.endDate > latest!.endDate{
-        latest = e
-      }
+  for currentEvent in events{
+    if !currentEvent.isAllDay && currentEvent.endDate <= startOfToday{
+      return currentEvent
     }
   }
-  return latest
+  return nil
 }
 
 func firstStartAfter(_ now: Date, _ searchScope: [EKCalendar], _ store: EKEventStore) -> EKEvent?{
   let cal = Calendar.current
-  let startOfDay = cal.startOfDay(for: now)
-  guard let endOfDay = cal.date(byAdding: .day, value: 1, to: startOfDay),
-        let weekForward = cal.date(byAdding: .day, value: 7, to: endOfDay) else { return nil }
+  guard let tomorrow = cal.date(byAdding: .day, value: 1, to: now) else { return nil }
   
-  let filter = store.predicateForEvents(
-    withStart: endOfDay,
-    end: weekForward,
-    calendars: searchScope
-  )
-  let events = store.events(matching: filter).sorted(by: compareDate)
+  let events = getDays(tomorrow, searchScope, store, 7).sorted(by: compareStartDateAscending)
+  let startOfTomorrow = cal.startOfDay(for: tomorrow)
   
-  for e in events{
-    if e.startDate >= endOfDay{
-      return e
+  for currentEvent in events{
+    if !currentEvent.isAllDay && currentEvent.startDate >= startOfTomorrow{
+      return currentEvent
     }
   }
   return nil
 }
 
 func assembleEvents(_ now: Date, _ searchScope: [EKCalendar], _ store: EKEventStore) -> [EKEvent]{
-  var returnList: [EKEvent] = getToday(now, searchScope, store)
+  var returnList: [EKEvent] = getDays(now, searchScope, store, 1)
   if let before = lastEndBefore(now, searchScope, store){
     returnList.append(before)
   }
@@ -131,4 +265,36 @@ func assembleEvents(_ now: Date, _ searchScope: [EKCalendar], _ store: EKEventSt
     returnList.append(after)
   }
   return returnList
+}
+
+func iCalURLGenerate(_ date: Date, _ allDay: Bool, _ id: String) -> String{
+  let formatter = DateFormatter()
+  formatter.dateFormat = "yyyyMMdd'T'HHmmss'Z'"
+  
+  if allDay {
+    formatter.timeZone = TimeZone.current
+  }
+  else {
+    formatter.timeZone = TimeZone(secondsFromGMT: 0)
+  }
+  
+  let dateStr = formatter.string(from: date)
+  let url = "ical://ekevent/\(dateStr)/\(id)?method=show&options=more"
+  return url
+}
+
+func renderBarProgress(_ text: String, _ progress: Double, _ color: NSColor, _ underlineColor: NSColor) -> NSAttributedString{
+  let monoFont = NSFont.monospacedSystemFont(ofSize: NSFont.systemFontSize, weight: .regular)
+  let filled = Int((progress * Double(text.count)).rounded())
+  let head = String(text.prefix(filled))
+  let tail = String(text.dropFirst(filled))
+  
+  let base: [NSAttributedString.Key: Any] = [.foregroundColor: color,.font: monoFont]
+  var underlined: [NSAttributedString.Key: Any] = base
+  underlined[.underlineStyle] = NSUnderlineStyle.single.rawValue
+  underlined[.underlineColor] = underlineColor
+  
+  let out = NSMutableAttributedString(string: head, attributes: underlined)
+  out.append(NSAttributedString(string: tail, attributes: base))
+  return out
 }

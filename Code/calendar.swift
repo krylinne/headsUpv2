@@ -1,8 +1,12 @@
 import EventKit
 
-final class calendarDB{
+final class calendar{
   let store = EKEventStore()
   private(set) var eventPeriods: [eventPeriod] = []
+  var futurePeriods: [eventPeriod]{
+    let now = Date()
+    return eventPeriods.filter { $0.end >= now }
+  }
   private(set) var eventAllDays: [eventAllDay] = []
   private var calendarIDList: [String] = []
   private var calendarIDListAll: [String]{
@@ -83,5 +87,37 @@ final class calendarDB{
     
     //time to move stuff in
     writeEvents(periodList : &eventPeriods, allDayList: &eventAllDays, eventList: raw)
+  }
+  
+  func nextEvent() -> eventPeriod?{
+    let now = Date()
+    for current in eventPeriods {
+      if now < current.end{
+        return current
+      }
+    }
+    return nil
+  }
+  
+  func prevEvent() -> eventPeriod?{
+    let now = Date()
+    for current in eventPeriods.reversed() {
+      if now > current.start{
+        return current
+      }
+    }
+    return nil
+  }
+  
+  func signature() -> String{
+    var signature: String = ""
+    for allDay in eventAllDays{
+      signature += "A|\(allDay.name)|\(allDay.date.timeIntervalSince1970);"
+    }
+    for period in futurePeriods{
+     signature += "PS|\(period.name)|\(period.start.timeIntervalSince1970);"
+     signature += "PE|\(period.name)|\(period.end.timeIntervalSince1970)"
+    }
+    return signature
   }
 }
