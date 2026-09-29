@@ -298,17 +298,35 @@ func iCalURLGenerate(_ date: Date, _ allDay: Bool, _ id: String) -> String{
 
 func renderBarProgress(_ text: String, _ progress: Double, _ color: NSColor, _ underlineColor: NSColor) -> NSAttributedString{
   let monoFont = NSFont.monospacedSystemFont(ofSize: NSFont.systemFontSize, weight: .regular)
-  let filled = Int((progress * Double(text.count)).rounded())
+  
+  let halfUnits = Int((progress * 2 * Double(text.count)).rounded())
+  let filled = halfUnits / 2
+  let halfStep = halfUnits % 2 == 1
+  
   let head = String(text.prefix(filled))
   let tail = String(text.dropFirst(filled))
   
-  let base: [NSAttributedString.Key: Any] = [.foregroundColor: color,.font: monoFont]
-  var underlined: [NSAttributedString.Key: Any] = base
-  underlined[.underlineStyle] = NSUnderlineStyle.single.rawValue
-  underlined[.underlineColor] = underlineColor
+  let base: [NSAttributedString.Key: Any] = [.foregroundColor: color, .font: monoFont]
   
-  let out = NSMutableAttributedString(string: head, attributes: underlined)
-  out.append(NSAttributedString(string: tail, attributes: base))
+  var filledAttrs = base
+  filledAttrs[.underlineStyle] = NSUnderlineStyle.thick.rawValue
+  filledAttrs[.underlineColor] = underlineColor
+  
+  var halfAttrs = base
+  halfAttrs[.underlineStyle] = NSUnderlineStyle.single.rawValue
+  halfAttrs[.underlineColor] = underlineColor
+  
+  let out = NSMutableAttributedString(string: head, attributes: filledAttrs)
+  
+  if halfStep && !tail.isEmpty {
+    let boundary = String(tail.prefix(1))
+    let remainder = String(tail.dropFirst(1))
+    out.append(NSAttributedString(string: boundary, attributes: halfAttrs))
+    out.append(NSAttributedString(string: remainder, attributes: base))
+  } else {
+    out.append(NSAttributedString(string: tail, attributes: base))
+  }
+  
   return out
 }
 
