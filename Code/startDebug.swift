@@ -2,6 +2,8 @@ import Foundation
 import AppKit
 
 func startDebug(){
+  print("headsUpv2 is starting...")
+  print("bundle id: \(Bundle.main.bundleIdentifier ?? "nil (notifications disabled)")")
   DispatchQueue.global().async{
     while let line = readLine(){
       let parts = line.trimmingCharacters(in: .whitespaces).split(separator: " ").map(String.init)

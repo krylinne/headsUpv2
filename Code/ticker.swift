@@ -1,17 +1,19 @@
 import Foundation
 
-final class appTicker{
+final class ticker{
   private let calendarRef: calendar
   private let barRef: bar
   private let menuRef: menu
+  private let notificationRef: notification
   
   private var ticker: Timer?
   private var tickCount: Int = 0
   
-  init(_ barTarget: bar, _ menuTarget: menu, _ calendarTarget: calendar){
+  init(_ barTarget: bar, _ menuTarget: menu, _ calendarTarget: calendar, _ notificationTarget: notification){
     calendarRef = calendarTarget
     barRef = barTarget
     menuRef = menuTarget
+    notificationRef = notificationTarget
     start()
   }
   
@@ -24,9 +26,10 @@ final class appTicker{
   func tick(){
     tickCount += 1
     
-    //calendar at 1 Hz
+    //calendar and notification at 1 Hz
     if tickCount % 10 == 0 {
       calendarRef.refresh()
+      notificationRef.refresh()
     }
     
     //menu at 5 Hz

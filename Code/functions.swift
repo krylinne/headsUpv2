@@ -4,7 +4,10 @@ import AppKit
 
 func errorHandle(_ clear: Bool, _ error: Error?){
   if error != nil{
-    print("calendar access error: \(error!)")
+    print("access error: \(error!)")
+  }
+  if !clear{
+    print("access denied, but no error sent")
   }
 }
 
@@ -142,30 +145,41 @@ func progressStateEvaluate(_ value: Double, _ gap: Bool) -> progressState{
 func progressStateCompute(_ prevPeriod : eventPeriod?, _ nextPeriod : eventPeriod?) -> progressState{
   let defaultState = progressState(progress: 0, color: .labelColor)
   
-  guard let prev = prevPeriod, let next = nextPeriod else {
+  guard var prev = prevPeriod, var next = nextPeriod else {
     return defaultState
+  }
+  
+  //swap so the earlier-starting event is always `prev`
+  if prev.start > next.start {
+    swap(&prev, &next)
   }
   
   let now = Date()
   
-  //inside an event — prev and next point to the same running event
-  var value: Double = 0
-  if prev.start == next.start {
+  //same running event — fill across its duration
+  if prev.start == next.start && prev.end == next.end {
     let total = next.end.timeIntervalSince(next.start)
     guard total > 0 else { return defaultState }
     let elapsed = now.timeIntervalSince(next.start)
-    value = progressCalculate(elapsed,total)
-    return progressStateEvaluate(value,false)
+    let value = progressCalculate(elapsed, total)
+    return progressStateEvaluate(value, false)
   }
-  else{
-    //in a gap — prev is the last ended event, next is the upcoming one
+  
+  //gap between two distinct events — fill from prev.end to next.start
+  if prev.end <= next.start {
     let total = next.start.timeIntervalSince(prev.end)
     guard total > 0 else { return defaultState }
     let elapsed = now.timeIntervalSince(prev.end)
-    value = progressCalculate(elapsed,total)
-    return progressStateEvaluate(value,true)
+    let value = progressCalculate(elapsed, total)
+    return progressStateEvaluate(value, true)
   }
   
+  //overlapping distinct events — prev is the one being shown, fill its duration
+  let total = prev.end.timeIntervalSince(prev.start)
+  guard total > 0 else { return defaultState }
+  let elapsed = now.timeIntervalSince(prev.start)
+  let value = progressCalculate(elapsed, total)
+  return progressStateEvaluate(value, false)
 }
 
 func daysFilter(_ from: Date, _ searchScope: [EKCalendar], _ store: EKEventStore, _ days: Int = 1) -> NSPredicate{
@@ -224,7 +238,6 @@ func writeEvents(periodList writePeriods: inout [eventPeriod], allDayList writeA
     }
   }
 }
-
 
 func lastEndBefore(_ now: Date, _ searchScope: [EKCalendar], _ store: EKEventStore) -> EKEvent?{
   let cal = Calendar.current
@@ -297,4 +310,31 @@ func renderBarProgress(_ text: String, _ progress: Double, _ color: NSColor, _ u
   let out = NSMutableAttributedString(string: head, attributes: underlined)
   out.append(NSAttributedString(string: tail, attributes: base))
   return out
+}
+
+func eventDotColor(_ period: eventPeriod, _ now: Date) -> NSColor{
+  if(now >= period.end){ return .systemGreen }
+  if(now >= period.start){ return .systemYellow }
+  return .systemRed
+}
+
+func renderDotIcon(_ color: NSColor) -> NSImage?{
+  let config = NSImage.SymbolConfiguration(paletteColors: [color])
+  return NSImage(systemSymbolName: "circle.fill", accessibilityDescription: nil)?
+    .withSymbolConfiguration(config)
+}
+
+func periodStatus(_ event: eventPeriod) -> String{
+  let now = Date()
+  if(now>event.end){
+    return "before"
+  }
+  else{
+    if(now>event.start){
+      return "current"
+    }
+    else{
+      return "after"
+    }
+  }
 }

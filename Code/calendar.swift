@@ -111,13 +111,21 @@ final class calendar{
   
   func signature() -> String{
     var signature: String = ""
+    
     for allDay in eventAllDays{
       signature += "A|\(allDay.name)|\(allDay.date.timeIntervalSince1970);"
     }
-    for period in futurePeriods{
-     signature += "PS|\(period.name)|\(period.start.timeIntervalSince1970);"
-     signature += "PE|\(period.name)|\(period.end.timeIntervalSince1970)"
+    for period in eventPeriods{
+      signature += "PS|\(period.name)|\(period.start.timeIntervalSince1970);"
+      signature += "PE|\(period.name)|\(period.end.timeIntervalSince1970)"
     }
+    
+    let next = nextEvent()
+    signature += "N|\(next?.ID ?? "_")|\(next?.start.timeIntervalSince1970 ?? 0);"
+    
+    let prev = prevEvent()
+    signature += "P|\(prev?.ID ?? "_")|\(prev?.start.timeIntervalSince1970 ?? 0)"
+    
     return signature
   }
 }

@@ -19,16 +19,17 @@ final class mainMenu{
   
   let frameWork = NSMenu()
   let calendarRef: calendar
-  let headerAllDay = NSMenuItem(
-      title: "All day events",
-      action: #selector(openEvent(_:)),
-      keyEquivalent: ""
-    )
-  let headerPeriod = NSMenuItem(
-      title: "Upcoming events",
-      action: #selector(openEvent(_:)),
-      keyEquivalent: ""
-    )
+  let headerAllDay: NSMenuItem = {
+    let item = NSMenuItem()
+    item.view = MenuHeaderView(title: "All day events")
+    return item
+  }()
+
+  let headerPeriod: NSMenuItem = {
+    let item = NSMenuItem()
+    item.view = MenuHeaderView(title: "Upcoming events")
+    return item
+  }()
   let headerCalendars = NSMenuItem(
       title: "Calendars",
       action: nil,
@@ -46,6 +47,7 @@ final class mainMenu{
     )
   let headerAllDaySeparator = NSMenuItem.separator()
   let headerPeriodSeparator = NSMenuItem.separator()
+  let headerActionSeparator = NSMenuItem.separator()
   
   //initialization
   init(_ source: calendar, _ attach: NSMenu){
@@ -112,8 +114,18 @@ final class mainMenu{
     frameWork.addItem(headerPeriodSeparator)
     frameWork.addItem(headerPeriod)
     any = false
-    for currentPeriod in calendarRef.futurePeriods{
-      var entryText:String = "\(currentPeriod.name) - \(currentPeriod.startTime) to \(currentPeriod.endTime)"
+    for currentPeriod in calendarRef.eventPeriods{
+      var entryText:String = "\(currentPeriod.name)"
+      let currentStatus = periodStatus(currentPeriod)
+      if(currentStatus == "current"){
+        entryText += " - ends at \(currentPeriod.endTime)"
+      }
+      else if(currentStatus == "before"){
+        entryText += " - ended"
+      }
+      else if(currentStatus == "after"){
+        entryText += " - starts at \(currentPeriod.startTime)"
+      }
       if let location = currentPeriod.location {
         entryText += " - \(location)"
       }
@@ -122,6 +134,7 @@ final class mainMenu{
         action: #selector(openEvent(_:)),
         keyEquivalent: ""
       )
+      item.image = renderDotIcon(eventDotColor(currentPeriod, Date()))
       item.target = self
       item.representedObject = iCalURLGenerate(currentPeriod.start, false, currentPeriod.ID)
       frameWork.addItem(item)
@@ -137,6 +150,8 @@ final class mainMenu{
       item.isEnabled = false
       frameWork.addItem(item)
     } 
+    
+    frameWork.addItem(headerActionSeparator)
        
     frameWork.addItem(headerOpenCalendar)
     
@@ -209,4 +224,30 @@ final class subMenu{  //feature flag "no calendars selected / fiting criteria fo
     refresh()
     onToggle?()
   }
+}
+
+
+final class MenuHeaderView: NSView{
+  private let label = NSTextField(labelWithString: "")
+  
+  init(title: String){
+    super.init(frame: .zero)
+    
+    label.stringValue = title
+    label.font = .boldSystemFont(ofSize: NSFont.systemFontSize)
+    label.textColor = .labelColor
+    label.sizeToFit()
+    
+    let padding: CGFloat = 8
+    let height: CGFloat = 28
+    let width = label.frame.width + padding * 2
+    
+    label.frame = NSRect(x: padding, y: (height - label.frame.height) / 2,
+                         width: label.frame.width, height: label.frame.height)
+    addSubview(label)
+    
+    self.frame = NSRect(x: 0, y: 0, width: width, height: height)
+  }
+  
+  required init?(coder: NSCoder){ fatalError("not used") }
 }
