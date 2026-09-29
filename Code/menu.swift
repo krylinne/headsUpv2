@@ -130,7 +130,7 @@ final class mainMenu{
     
     if !any {
       let item = NSMenuItem(
-        title: "No period events today",
+        title: "No upcoming period events now",
         action: nil,
         keyEquivalent: ""
       )
