@@ -2,13 +2,16 @@ import EventKit
 
 final class calendar{
   let store = EKEventStore()
+  let configRef: config
   private(set) var eventPeriods: [eventPeriod] = []
   var futurePeriods: [eventPeriod]{
     let now = Date()
     return eventPeriods.filter { $0.end >= now }
   }
   private(set) var eventAllDays: [eventAllDay] = []
-  private var calendarIDList: [String] = []
+  private var calendarIDList: [String]{
+    configRef.calendarIDs
+  }
   private var calendarIDListAll: [String]{
     var out: [String] = []
     for current in store.calendars(for: .event){
@@ -21,14 +24,9 @@ final class calendar{
     return EKEventStore.authorizationStatus(for: EKEntityType.event) == .fullAccess
   }
   
-  init(calendarIDList: [String] = []){
-    self.calendarIDList = calendarIDList
+  init(config: config){
+    configRef = config
     store.requestFullAccessToEvents(completion: errorHandle)
-    refresh()
-  }
-  
-  func replaceIDs(newIDList: [String] = []){
-    calendarIDList = newIDList
     refresh()
   }
   
@@ -36,36 +34,35 @@ final class calendar{
     return calendarIDList
   }
   
+  func replaceIDs(newIDList: [String] = []){
+    configRef.writeIDs(newIDList)
+    refresh()
+  }
+  
   func useID(_ ID: String){
-    if(calendarIDListAll.contains(ID)){
-      if(!calendarIDList.contains(ID)){
-        calendarIDList.append(ID)
-        refresh()
-      }
-      else{
-        print("Calendar with ID \(ID) already selected")
-      }
+    guard calendarIDListAll.contains(ID) else {
+      print("No calendar with ID \(ID)"); return
     }
-    else{
-      print("No calendar with ID \(ID)")
+    var ids = configRef.calendarIDs
+    guard !ids.contains(ID) else {
+      print("Calendar with ID \(ID) already selected"); return
     }
+    ids.append(ID)
+    configRef.writeIDs(ids)
+    refresh()
   }
   
   func removeID(_ ID: String){
-    if(calendarIDListAll.contains(ID)){
-      if(calendarIDList.contains(ID)){
-        calendarIDList.removeAll(where: {element in 
-          element == ID
-        })
-        refresh()
-      }
-      else{
-        print("Calendar with ID \(ID) not selected")
-      }
+    guard calendarIDListAll.contains(ID) else {
+      print("No calendar with ID \(ID)"); return
     }
-    else{
-      print("No calendar with ID \(ID)")
+    var ids = configRef.calendarIDs
+    guard ids.contains(ID) else {
+      print("Calendar with ID \(ID) not selected"); return
     }
+    ids.removeAll { $0 == ID }
+    configRef.writeIDs(ids)
+    refresh()
   }
   
   func refresh(){

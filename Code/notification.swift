@@ -5,19 +5,30 @@ final class notification{
   private static var lastAuthCheck: Date = .distantPast
   
   let calendarRef: calendar
+  let configRef: config
   var lastSignature: String?
-  let skipThreshold: TimeInterval = 5 * 60   // gaps under this → no notification at all
-  let clampThreshold: TimeInterval = Double(leadMinutes) * 60 // gaps under this → clamp the fire time
   var lastEnd: Date? = nil
   var authorized: Bool = false
+  
+  // computed — always reflect the current config values
+  var skipThreshold: TimeInterval{
+    Double(configRef.skipThreshold) * 60   // gaps under this → no notification at all
+  }
+  var clampThreshold: TimeInterval{
+    Double(configRef.clampThreshold) * 60  // gaps under this → clamp the fire time
+  }
+  var enabled: Bool{
+    configRef.notificationEnabled
+  }
   
   private var center: UNUserNotificationCenter?{
     guard Bundle.main.bundleIdentifier != nil else { return nil }
     return UNUserNotificationCenter.current()
   }
   
-  init(source: calendar){
+  init(source: calendar, config: config){
     calendarRef = source
+    configRef = config
     center?.requestAuthorization(options: [.alert, .sound], completionHandler: handleAuth)
   }
   
@@ -40,7 +51,7 @@ final class notification{
     else if !granted{
       print("notifications denied — headsUp will not send alerts")
     }
-  }  
+  }
   
   func refresh(){
     //so we have auth
@@ -49,8 +60,14 @@ final class notification{
       return
     }
     
-    //we do no if no change
-    let signature = calendarRef.signature()
+    guard enabled else {
+      center?.removeAllPendingNotificationRequests()
+      lastSignature = nil
+      return
+    }
+    
+    //we do no if no change — fold reminder config into the cache key
+    let signature = "\(calendarRef.signature())|\(configRef.clampThreshold)|\(configRef.skipThreshold)"
     if(signature == lastSignature){ return }
     lastSignature = signature
     
@@ -62,7 +79,7 @@ final class notification{
       // skip events that come too quickly on the previous event's tail
       if let prevEnd = lastEnd {
         let gap = event.start.timeIntervalSince(prevEnd)
-        if gap < skipThreshold {
+        if gap <= skipThreshold {
           lastEnd = max(prevEnd, event.end)
           continue
         }

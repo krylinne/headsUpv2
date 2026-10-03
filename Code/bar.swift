@@ -10,11 +10,16 @@ final class bar{
   //flash
   private var flashing: flashState?
   
+  var flashWindow: Int{
+    configRef.flashWindow
+  }
+  
   //progress
   private var progress: progressState?
     
-  //calendarRef
+  //references
   let calendarRef: calendar
+  let configRef: config
   
   //objects
   private var flashTicker: Timer?
@@ -37,11 +42,12 @@ final class bar{
     return flashTicker != nil
   }
   
-  init(source: calendar, menu: NSMenu, text: String? = nil, color:NSColor? = nil){
+  init(source: calendar, menu: NSMenu, config: config){
+    self.configRef=config
     self.calendarRef=source
     self.flashing = nil
-    self.text = text ?? "menuBar is starting..."
-    self.color = color
+    self.text = "menuBar is starting..."
+    self.color = .labelColor
     self.progress = progressState(progress:0,color:.labelColor)
     self.frameWork = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
     self.frameWork.menu = menu
@@ -52,7 +58,7 @@ final class bar{
     let prevPeriod: eventPeriod? = calendarRef.prevEvent()
     let nextPeriod: eventPeriod? = calendarRef.nextEvent()
     setText(computeText(nextPeriod))
-    setFlash(computeFlash(nextPeriod))
+    setFlash(computeFlash(nextPeriod, flashWindow))
     setProgress(progressStateCompute(prevPeriod, nextPeriod))
     fire()
     return
@@ -64,7 +70,6 @@ final class bar{
       color: newProgress.color
     )
   }
-  
   func setFlash(_ newFlash: flashState?){
     flashing = newFlash
   }
@@ -106,7 +111,7 @@ final class bar{
     let first = color1
     let second = color2 ?? self.colorSafe
     
-    flashTicker = Timer.scheduledTimer(withTimeInterval: 0.5, repeats: true){ [weak self] _ in
+    let temp = Timer(timeInterval: 0.5, repeats: true){ [weak self] _ in
       guard let self = self else { return }
       
       if(flashStep % 2 == 1){
@@ -122,6 +127,8 @@ final class bar{
         self.setColor(restoreColor)
       }
     }
+    RunLoop.current.add(temp, forMode: .common)
+    flashTicker = temp
   }
   
   func fire(){

@@ -1,9 +1,72 @@
-import AppKit
+import Foundation
 
-func loadCalendarIDs() -> [String]{
-  return UserDefaults.standard.stringArray(forKey: "calendarIDs") ?? []
-}
+final class config{
+  private(set) var calendarIDs: [String] = []
+  private(set) var hintsList: [String] = ["Long-press calendar select to open settings","Outlook Calendars and Apple Calendars are not synced, please sign in your Outlook Account from Settings -> Internet Account","You can use shortcuts to quickly select/deselect calendars"]
+  private(set) var flashWindow: Int = 15
+  private(set) var clampThreshold: Int = 10
+  private(set) var skipThreshold: Int = 5
+  private(set) var notificationEnabled: Bool = true
 
-func saveCalendarIDs(_ ids: [String]){
-  UserDefaults.standard.set(ids, forKey: "calendarIDs")
+  init(){
+    loadSettings()
+  }
+
+  private func loadSettings(){
+    calendarIDs = UserDefaults.standard.stringArray(forKey: "calendarIDs") ?? []
+    hintsList = UserDefaults.standard.stringArray(forKey: "hintsList") ?? ["Long-press calendar select to open settings","Outlook Calendars and Apple Calendars are not synced, please sign in your Outlook Account from Settings -> Internet Account","You can use shortcuts to quickly select/deselect calendars"]
+    flashWindow = UserDefaults.standard.object(forKey: "flashWindow") as? Int ?? 15
+    clampThreshold = UserDefaults.standard.object(forKey: "clampThreshold") as? Int ?? 10
+    skipThreshold = UserDefaults.standard.object(forKey: "skipThreshold") as? Int ?? 5
+    notificationEnabled = UserDefaults.standard.object(forKey: "notificationEnabled") as? Bool ?? true
+  }
+
+  func saveSettings(){
+    UserDefaults.standard.set(calendarIDs, forKey: "calendarIDs")
+    UserDefaults.standard.set(hintsList, forKey: "hintsList")
+    UserDefaults.standard.set(flashWindow, forKey: "flashWindow")
+    UserDefaults.standard.set(clampThreshold, forKey: "clampThreshold")
+    UserDefaults.standard.set(skipThreshold, forKey: "skipThreshold")
+    UserDefaults.standard.set(notificationEnabled, forKey: "notificationEnabled")
+  }
+
+  func reload(){
+    loadSettings()
+  }
+
+  func writeIDs(_ IDs: [String] = []){
+    calendarIDs = IDs
+    saveSettings()
+  }
+
+  func writeFlashWindow(_ value: Int){
+    flashWindow = value
+    saveSettings()
+  }
+
+  func writeClampThreshold(_ value: Int){
+    clampThreshold = value
+    saveSettings()
+  }
+
+  func writeSkipThreshold(_ value: Int){
+    skipThreshold = value
+    saveSettings()
+  }
+
+  // MARK: - Setters used by SettingsView
+  func setNotificationEnabled(_ value: Bool){
+    notificationEnabled = value
+    saveSettings()
+  }
+
+  func setClampThreshold(_ value: Int){
+    clampThreshold = value
+    saveSettings()
+  }
+
+  func setSkipThreshold(_ value: Int){
+    skipThreshold = value
+    saveSettings()
+  }
 }

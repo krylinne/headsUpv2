@@ -6,7 +6,7 @@ final class ticker{
   private let menuRef: menu
   private let notificationRef: notification
   
-  private var ticker: Timer?
+  private var frameWork: Timer?
   private var tickCount: Int = 0
   
   init(_ barTarget: bar, _ menuTarget: menu, _ calendarTarget: calendar, _ notificationTarget: notification){
@@ -18,9 +18,11 @@ final class ticker{
   }
   
   func start(){
-    ticker = Timer.scheduledTimer(withTimeInterval: 0.1, repeats: true){ [weak self] _ in
+    let temp = Timer(timeInterval: 0.1, repeats: true){ [weak self] _ in
       self?.tick()
     }
+    RunLoop.current.add(temp, forMode: .common)
+    frameWork = temp
   }
   
   func tick(){
@@ -42,8 +44,8 @@ final class ticker{
   }
   
   func stop(){
-    ticker?.invalidate()
-    ticker = nil
+    frameWork?.invalidate()
+    frameWork = nil
     tickCount = 0
   }
 }

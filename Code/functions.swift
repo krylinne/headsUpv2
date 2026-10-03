@@ -68,7 +68,7 @@ func computeText(_ period : eventPeriod?) -> String{
   }
 }
 
-func computeFlash(_ period : eventPeriod?) -> flashState?{
+func computeFlash(_ period : eventPeriod?, _ flashWindow: Int) -> flashState?{
   guard let periodSafe = period else{
     return nil
   }

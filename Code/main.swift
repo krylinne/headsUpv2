@@ -4,21 +4,15 @@ import os
 let app = NSApplication.shared
 app.setActivationPolicy(.accessory)
 
-//define some consts
-let flashWindow: Int = 15
-let leadMinutes: Int = 10
-let calendarIDs: [String] = loadCalendarIDs() 
-
-//-----------------------------
-
-let hintsListGlobal:[String] = ["Long-press calendar select to open settings","Outlook Calendars and Apple Calendars are not synced, please sign in your Outlook Account from Settings -> Internet Account","You can use shortcuts to quickly select/deselect calendars"]
+//load our consts
+let appConfig = config()
 
 // initialize components
-let appCalendar = calendar(calendarIDList: calendarIDs)
-let appSettings = settings()
-let appMenu = menu(source: appCalendar, settings :appSettings)
-let appBar = bar(source: appCalendar, menu: appMenu.main.frameWork)
-let appNotification = notification(source: appCalendar)
+let appCalendar = calendar(config: appConfig)
+let appSettings = settings(config: appConfig, calendar: appCalendar)
+let appMenu = menu(source: appCalendar, settings :appSettings, config: appConfig)
+let appBar = bar(source: appCalendar, menu: appMenu.main.frameWork, config: appConfig)
+let appNotification = notification(source: appCalendar,config: appConfig)
 
 let appTicker = ticker(appBar,appMenu,appCalendar,appNotification)
 

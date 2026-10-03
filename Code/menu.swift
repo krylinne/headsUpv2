@@ -4,9 +4,9 @@ final class menu{
   let main: mainMenu
   let calendarSelect: calendarSelectMenu
   let hints: hintsMenu
-  init(source: calendar, settings appSettings: settings){
+  init(source: calendar, settings appSettings: settings, config: config){
     calendarSelect = calendarSelectMenu(source, appSettings)
-    hints = hintsMenu(hintsListGlobal)
+    hints = hintsMenu(config: config)
     main = mainMenu(source, calendarSelect.frameWork, hints.frameWork, appSettings)
     calendarSelect.onToggle = { [weak main] in main?.refresh() }
   }
@@ -281,8 +281,8 @@ final class calendarSelectMenu{  //feature flag "no calendars selected / fiting 
 final class hintsMenu{
   let frameWork = NSMenu()
   let hintsList: [String]
-  init(_ hintsList: [String]){
-    self.hintsList = hintsList
+  init(config: config){
+    self.hintsList = config.hintsList
     refresh()
   }
   
