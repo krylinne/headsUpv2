@@ -26,6 +26,9 @@ final class calendar{
   
   init(config: config){
     configRef = config
+    config.addRefresh { [weak self] in
+      self?.refresh()
+    }
     store.requestFullAccessToEvents(completion: errorHandle)
     refresh()
   }
@@ -36,7 +39,6 @@ final class calendar{
   
   func replaceIDs(newIDList: [String] = []){
     configRef.writeIDs(newIDList)
-    refresh()
   }
   
   func useID(_ ID: String){
@@ -49,7 +51,6 @@ final class calendar{
     }
     ids.append(ID)
     configRef.writeIDs(ids)
-    refresh()
   }
   
   func removeID(_ ID: String){
@@ -62,7 +63,6 @@ final class calendar{
     }
     ids.removeAll { $0 == ID }
     configRef.writeIDs(ids)
-    refresh()
   }
   
   func refresh(){
@@ -106,7 +106,7 @@ final class calendar{
     return nil
   }
   
-  func signature() -> String{
+  func signatureEvents() -> String{
     var signature: String = ""
     
     for allDay in eventAllDays{
@@ -122,6 +122,19 @@ final class calendar{
     
     let prev = prevEvent()
     signature += "P|\(prev?.ID ?? "_")|\(prev?.start.timeIntervalSince1970 ?? 0)"
+    
+    return signature
+  }
+  
+  func signatureCalendars() -> String{
+    var signature: String = ""
+    
+    for appCalendar in calendarIDList{
+      signature += "AC|\(appCalendar);"
+    }
+    for systemCalendar in store.calendars(for: .event){
+      signature += "SC|\(systemCalendar.calendarIdentifier);"
+    }
     
     return signature
   }

@@ -2,14 +2,26 @@ import Foundation
 
 final class config{
   private(set) var calendarIDs: [String] = []
-  private(set) var hintsList: [String] = ["Long-press calendar select to open settings","Outlook Calendars and Apple Calendars are not synced, please sign in your Outlook Account from Settings -> Internet Account","You can use shortcuts to quickly select/deselect calendars"]
+  private(set) var hintsList: [String] = ["Click calendar select to open settings","Outlook Calendars and Apple Calendars are not synced, please sign in your Outlook Account from Settings -> Internet Account","You can use shortcuts to quickly select/deselect calendars"]
   private(set) var flashWindow: Int = 15
   private(set) var clampThreshold: Int = 10
   private(set) var skipThreshold: Int = 5
   private(set) var notificationEnabled: Bool = true
 
+  private var componentRefresh: [() -> Void] = []
+  
   init(){
     loadSettings()
+  }
+
+  func addRefresh(_ closure: @escaping () -> Void){
+    componentRefresh.append(closure)
+  }
+
+  func refresh(){
+    for closure in componentRefresh{
+      closure()
+    }
   }
 
   private func loadSettings(){
@@ -19,15 +31,17 @@ final class config{
     clampThreshold = UserDefaults.standard.object(forKey: "clampThreshold") as? Int ?? 10
     skipThreshold = UserDefaults.standard.object(forKey: "skipThreshold") as? Int ?? 5
     notificationEnabled = UserDefaults.standard.object(forKey: "notificationEnabled") as? Bool ?? true
+    refresh()
   }
 
-  func saveSettings(){
+  private func saveSettings(){
     UserDefaults.standard.set(calendarIDs, forKey: "calendarIDs")
     UserDefaults.standard.set(hintsList, forKey: "hintsList")
     UserDefaults.standard.set(flashWindow, forKey: "flashWindow")
     UserDefaults.standard.set(clampThreshold, forKey: "clampThreshold")
     UserDefaults.standard.set(skipThreshold, forKey: "skipThreshold")
     UserDefaults.standard.set(notificationEnabled, forKey: "notificationEnabled")
+    refresh()
   }
 
   func reload(){

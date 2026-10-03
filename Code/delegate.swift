@@ -15,8 +15,6 @@ final class delegate: NSObject, NSApplicationDelegate{
   }
   
   func applicationWillTerminate(_ notification: Notification){
-    appConfig.writeIDs(appCalendar.getIDs())
-    appConfig.saveSettings()
     logger.info("saved \(appCalendar.getIDs().count) calendar IDs")
   }
   

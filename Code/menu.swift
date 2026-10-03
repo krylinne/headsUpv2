@@ -8,7 +8,9 @@ final class menu{
     calendarSelect = calendarSelectMenu(source, appSettings)
     hints = hintsMenu(config: config)
     main = mainMenu(source, calendarSelect.frameWork, hints.frameWork, appSettings)
-    calendarSelect.onToggle = { [weak main] in main?.refresh() }
+    config.addRefresh { [weak self] in
+      self?.refresh()
+    }
   }
   func refresh(){
     main.refresh()
@@ -89,7 +91,7 @@ final class mainMenu{
   
   func refresh(){
     //check if its changed
-    let signature = calendarRef.signature()
+    let signature = calendarRef.signatureEvents()
     if(signature == lastSignature){ return }
     lastSignature = signature
     
@@ -200,7 +202,7 @@ final class calendarSelectMenu{  //feature flag "no calendars selected / fiting 
   let frameWork = NSMenu()
   private let calendarRef: calendar
   let settingsRef: settings
-  var onToggle: (() -> Void)?
+  private var lastSignature: String? = nil
   
   private let settingsHeader = NSMenuItem(
     title: "Settings",
@@ -217,6 +219,12 @@ final class calendarSelectMenu{  //feature flag "no calendars selected / fiting 
   }
   
   func refresh(){
+    let signature = calendarRef.signatureCalendars()
+    guard signature != lastSignature else{
+      return
+    }
+    lastSignature = signature
+    
     frameWork.removeAllItems()
     
     var assign: Int = 0
@@ -245,7 +253,7 @@ final class calendarSelectMenu{  //feature flag "no calendars selected / fiting 
           action: #selector(toggle(_:)),
           keyEquivalent: key
         )
-        item.target = self                          // ← new
+        item.target = self
         
         if(selectedIDs.contains(currentCalendar.calendarIdentifier)){
           item.state = .on
@@ -259,7 +267,7 @@ final class calendarSelectMenu{  //feature flag "no calendars selected / fiting 
     frameWork.addItem(settingsHeader)
   }
   
-  @objc private func toggle(_ sender: NSMenuItem){    // ← new
+  @objc private func toggle(_ sender: NSMenuItem){
     guard let id = sender.representedObject as? String else { return }
     
     if(calendarRef.getIDs().contains(id)){
@@ -268,9 +276,8 @@ final class calendarSelectMenu{  //feature flag "no calendars selected / fiting 
     else{
       calendarRef.useID(id)
     }
-    
-    refresh()
-    onToggle?()
+    // config.writeIDs → config.refresh → menu.refresh → this submenu rebuilds.
+    // mainMenu also refreshes because the event set changed.
   }
   
   @objc private func openSettings(_ sender: NSMenuItem){
@@ -280,19 +287,37 @@ final class calendarSelectMenu{  //feature flag "no calendars selected / fiting 
 
 final class hintsMenu{
   let frameWork = NSMenu()
-  let hintsList: [String]
+  var lastSignature: String? = nil
+  var hintsList: [String] {
+    configRef.hintsList
+  }
+  let configRef: config
   init(config: config){
-    self.hintsList = config.hintsList
+    configRef = config
     refresh()
   }
   
   func refresh(){
+    let signature: String = getSignature()
+    guard signature != lastSignature else{
+      return
+    }
+    lastSignature = signature
+    
     frameWork.removeAllItems()
     for current in hintsList{
       let item = NSMenuItem()
       item.view = HintView(text: current)
       frameWork.addItem(item)
     }
+  }
+  
+  private func getSignature() -> String{
+    var signature: String = ""
+    for current in hintsList{
+      signature += current
+    }
+    return signature
   }
 }
 

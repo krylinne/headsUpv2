@@ -29,6 +29,9 @@ final class notification{
   init(source: calendar, config: config){
     calendarRef = source
     configRef = config
+    config.addRefresh { [weak self] in
+      self?.refresh()
+    }
     center?.requestAuthorization(options: [.alert, .sound], completionHandler: handleAuth)
   }
   
@@ -67,7 +70,7 @@ final class notification{
     }
     
     //we do no if no change — fold reminder config into the cache key
-    let signature = "\(calendarRef.signature())|\(configRef.clampThreshold)|\(configRef.skipThreshold)"
+    let signature = "\(calendarRef.signatureEvents())|\(configRef.clampThreshold)|\(configRef.skipThreshold)"
     if(signature == lastSignature){ return }
     lastSignature = signature
     

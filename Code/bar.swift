@@ -51,6 +51,9 @@ final class bar{
     self.progress = progressState(progress:0,color:.labelColor)
     self.frameWork = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
     self.frameWork.menu = menu
+    config.addRefresh { [weak self] in
+      self?.refresh()
+    }
     fire()
   }
   
