@@ -6,6 +6,9 @@ final class notification{
   
   let calendarRef: calendar
   var lastSignature: String?
+  let skipThreshold: TimeInterval = 5 * 60   // gaps under this → no notification at all
+  let clampThreshold: TimeInterval = Double(leadMinutes) * 60 // gaps under this → clamp the fire time
+  var lastEnd: Date? = nil
   var authorized: Bool = false
   
   private var center: UNUserNotificationCenter?{
@@ -52,19 +55,42 @@ final class notification{
     lastSignature = signature
     
     center?.removeAllPendingNotificationRequests()
-    for event in calendarRef.futurePeriods{
-      let fireDate = event.start.addingTimeInterval(-Double(leadMinutes) * 60)
+    
+    lastEnd = nil
+    
+    for event in calendarRef.futurePeriods {
+      // skip events that come too quickly on the previous event's tail
+      if let prevEnd = lastEnd {
+        let gap = event.start.timeIntervalSince(prevEnd)
+        if gap < skipThreshold {
+          lastEnd = max(prevEnd, event.end)
+          continue
+        }
+      }
       
-      // don't schedule notifications for the past
-      guard fireDate > Date() else { continue }
+      // desired fire time: leadMinutes before start
+      var fireDate = event.start.addingTimeInterval(-clampThreshold)
+      
+      // clamp: don't fire before the previous event ends
+      if let prevEnd = lastEnd, fireDate < prevEnd {
+        fireDate = prevEnd
+      }
+      
+      // still in the past? skip
+      guard fireDate > Date() else {
+        if let le = lastEnd { lastEnd = max(le, event.end) } else { lastEnd = event.end }
+        continue
+      }
+      
+      // recompute actual lead time for the message
+      let actualLead = Int(event.start.timeIntervalSince(fireDate) / 60)
       
       let content = UNMutableNotificationContent()
       content.title = event.name
-      if let location = event.location{
-        content.body = "Starts in \(leadMinutes) minutes, please proceed to \(location)"
-      }
-      else{
-        content.body = "Starts in \(leadMinutes) minutes"
+      if let location = event.location {
+        content.body = "Starts in \(actualLead) minutes, please proceed to \(location)"
+      } else {
+        content.body = "Starts in \(actualLead) minutes"
       }
       content.sound = .default
       
@@ -72,19 +98,14 @@ final class notification{
         [.year, .month, .day, .hour, .minute, .second],
         from: fireDate
       )
-      let trigger = UNCalendarNotificationTrigger(
-        dateMatching: components,
-        repeats: false
-      )
+      let trigger = UNCalendarNotificationTrigger(dateMatching: components, repeats: false)
       
       let id = "\(event.ID)-\(Int(event.start.timeIntervalSince1970))"
-      let request = UNNotificationRequest(
-        identifier: id,
-        content: content,
-        trigger: trigger
-      )
+      let request = UNNotificationRequest(identifier: id, content: content, trigger: trigger)
       
       center?.add(request)
+      
+      if let le = lastEnd { lastEnd = max(le, event.end) } else { lastEnd = event.end }
     }
   }
 }

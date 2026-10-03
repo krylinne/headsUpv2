@@ -2,15 +2,18 @@ import AppKit
 
 final class menu{
   let main: mainMenu
-  let sub: subMenu
-  init(source: calendar){
-    sub = subMenu(source)
-    main = mainMenu(source, sub.frameWork)
-    sub.onToggle = { [weak main] in main?.refresh() }
+  let calendarSelect: calendarSelectMenu
+  let hints: hintsMenu
+  init(source: calendar, settings appSettings: settings){
+    calendarSelect = calendarSelectMenu(source, appSettings)
+    hints = hintsMenu(hintsListGlobal)
+    main = mainMenu(source, calendarSelect.frameWork, hints.frameWork, appSettings)
+    calendarSelect.onToggle = { [weak main] in main?.refresh() }
   }
   func refresh(){
     main.refresh()
-    sub.refresh()
+    calendarSelect.refresh()
+    hints.refresh()
   }
 }
 
@@ -19,6 +22,7 @@ final class mainMenu{
   
   let frameWork = NSMenu()
   let calendarRef: calendar
+  let settingsRef: settings
   let headerAllDay: NSMenuItem = {
     let item = NSMenuItem()
     item.view = MenuHeaderView(title: "All day events")
@@ -40,6 +44,11 @@ final class mainMenu{
       action: #selector(openCalendarApp(_:)),
       keyEquivalent: "o"
     )
+  let headerHints = NSMenuItem(
+      title: "Hints",
+      action: nil,
+      keyEquivalent: ""
+    )
   let headerQuit = NSMenuItem(
       title: "Quit",
       action: #selector(NSApplication.terminate(_:)),
@@ -50,12 +59,20 @@ final class mainMenu{
   let headerActionSeparator = NSMenuItem.separator()
   
   //initialization
-  init(_ source: calendar, _ attach: NSMenu){
+  init(_ source: calendar, _ calendarSelectAttachMenu: NSMenu, _ hintsAttachMenu: NSMenu, _ attachSettings: settings){
     //set the source
     calendarRef = source
     
+    //set the ref for Settings
+    settingsRef=attachSettings
+    
     //attach the submenu
-    headerCalendars.submenu = attach
+    headerCalendars.submenu = calendarSelectAttachMenu
+    headerHints.submenu = hintsAttachMenu
+    
+    //open settings of long pressed
+    headerCalendars.action = #selector(openSettings(_:))
+    headerCalendars.target = self
     
     //add the icos
     headerCalendars.image = NSImage(systemSymbolName: "list.bullet", accessibilityDescription: nil)
@@ -152,6 +169,8 @@ final class mainMenu{
     } 
     
     frameWork.addItem(headerActionSeparator)
+    
+    frameWork.addItem(headerHints)
        
     frameWork.addItem(headerOpenCalendar)
     
@@ -171,15 +190,29 @@ final class mainMenu{
     }
     NSWorkspace.shared.open(url)
   }
+  
+  @objc private func openSettings(_ sender: NSMenuItem){
+    settingsRef.show()
+  }
 }
 
-final class subMenu{  //feature flag "no calendars selected / fiting criteria found"
+final class calendarSelectMenu{  //feature flag "no calendars selected / fiting criteria found"
   let frameWork = NSMenu()
   private let calendarRef: calendar
+  let settingsRef: settings
   var onToggle: (() -> Void)?
   
-  init(_ source: calendar){
+  private let settingsHeader = NSMenuItem(
+    title: "Settings",
+    action: #selector(openSettings(_:)),
+    keyEquivalent: "s"
+  )
+  
+  init(_ source: calendar, _ attachSettings: settings){
     calendarRef = source
+    settingsRef = attachSettings
+    settingsHeader.target = self
+    settingsHeader.image = NSImage(systemSymbolName: "gear", accessibilityDescription: nil)
     refresh()
   }
   
@@ -188,27 +221,42 @@ final class subMenu{  //feature flag "no calendars selected / fiting criteria fo
     
     var assign: Int = 0
     let selectedIDs = calendarRef.getIDs()
-    
-    for current in calendarRef.store.calendars(for: .event){
-      var key: String = ""
-      if assign < 10 {
-        key = "\(assign)"
-        assign = assign + 1
-      }
-      let item = NSMenuItem(
-        title: current.title,
-        action: #selector(toggle(_:)),
-        keyEquivalent: key
-      )
-      item.target = self                          // ← new
-      
-      if(selectedIDs.contains(current.calendarIdentifier)){
-        item.state = .on
+    for currentAccount in calendarRef.store.sources{
+      if(currentAccount.calendars(for: .event).isEmpty){
+        continue
       }
       
-      item.representedObject = current.calendarIdentifier
-      frameWork.addItem(item)
+      let headerAccount: NSMenuItem = {
+        let item = NSMenuItem()
+        item.view = MenuHeaderView(title: currentAccount.title)
+        return item
+      }()
+      
+      frameWork.addItem(headerAccount)
+      
+      for currentCalendar in currentAccount.calendars(for: .event){
+        var key: String = ""
+        if assign < 10 {
+          key = "\(assign)"
+          assign = assign + 1
+        }
+        let item = NSMenuItem(
+          title: currentCalendar.title,
+          action: #selector(toggle(_:)),
+          keyEquivalent: key
+        )
+        item.target = self                          // ← new
+        
+        if(selectedIDs.contains(currentCalendar.calendarIdentifier)){
+          item.state = .on
+        }
+        
+        item.representedObject = currentCalendar.calendarIdentifier
+        frameWork.addItem(item)
+      }
+      frameWork.addItem(NSMenuItem.separator())
     }
+    frameWork.addItem(settingsHeader)
   }
   
   @objc private func toggle(_ sender: NSMenuItem){    // ← new
@@ -223,6 +271,28 @@ final class subMenu{  //feature flag "no calendars selected / fiting criteria fo
     
     refresh()
     onToggle?()
+  }
+  
+  @objc private func openSettings(_ sender: NSMenuItem){
+    settingsRef.show()
+  }
+}
+
+final class hintsMenu{
+  let frameWork = NSMenu()
+  let hintsList: [String]
+  init(_ hintsList: [String]){
+    self.hintsList = hintsList
+    refresh()
+  }
+  
+  func refresh(){
+    frameWork.removeAllItems()
+    for current in hintsList{
+      let item = NSMenuItem()
+      item.view = HintView(text: current)
+      frameWork.addItem(item)
+    }
   }
 }
 
@@ -247,6 +317,50 @@ final class MenuHeaderView: NSView{
     addSubview(label)
     
     self.frame = NSRect(x: 0, y: 0, width: width, height: height)
+  }
+  
+  required init?(coder: NSCoder){ fatalError("not used") }
+}
+
+final class HintView: NSView{
+  private let label = NSTextField(wrappingLabelWithString: "")
+  
+  static let maxWidth: CGFloat = 220
+  static let padding: CGFloat = 12
+  
+  init(text: String){
+    super.init(frame: .zero)
+    
+    label.stringValue = text
+    label.font = .systemFont(ofSize: NSFont.smallSystemFontSize)
+    label.textColor = .secondaryLabelColor
+    label.isEditable = false
+    label.isSelectable = false
+    label.isBezeled = false
+    label.drawsBackground = false
+    label.usesSingleLineMode = false
+    label.lineBreakMode = .byWordWrapping
+    label.maximumNumberOfLines = 0
+    
+    // this is the line that makes intrinsicContentSize return wrapped height
+    label.preferredMaxLayoutWidth = HintView.maxWidth
+    
+    let labelSize = label.intrinsicContentSize
+    
+    label.frame = NSRect(
+      x: HintView.padding,
+      y: 4,
+      width: HintView.maxWidth,
+      height: labelSize.height
+    )
+    addSubview(label)
+    
+    self.frame = NSRect(
+      x: 0,
+      y: 0,
+      width: HintView.maxWidth + HintView.padding * 2,
+      height: labelSize.height + 8
+    )
   }
   
   required init?(coder: NSCoder){ fatalError("not used") }
