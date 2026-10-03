@@ -22,6 +22,6 @@ startDebug()
 
 
 //-----------------------------
-let appDelegate = delegate(loggerAttach: appLogger)
+let appDelegate = delegate(loggerAttach: appLogger, config: appConfig)
 app.delegate = appDelegate
 app.run()

@@ -7,6 +7,7 @@ final class config{
   private(set) var clampThreshold: Int = 10
   private(set) var skipThreshold: Int = 5
   private(set) var notificationEnabled: Bool = true
+  private(set) var hasOnboarded: Bool = false
 
   private var componentRefresh: [() -> Void] = []
   
@@ -26,11 +27,12 @@ final class config{
 
   private func loadSettings(){
     calendarIDs = UserDefaults.standard.stringArray(forKey: "calendarIDs") ?? []
-    hintsList = UserDefaults.standard.stringArray(forKey: "hintsList") ?? ["Long-press calendar select to open settings","Outlook Calendars and Apple Calendars are not synced, please sign in your Outlook Account from Settings -> Internet Account","You can use shortcuts to quickly select/deselect calendars"]
+    hintsList = UserDefaults.standard.stringArray(forKey: "hintsList") ?? ["Click calendar select to open settings","Outlook Calendars and Apple Calendars are not synced, please sign in your Outlook Account from Settings -> Internet Account","You can use shortcuts to quickly select/deselect calendars"]
     flashWindow = UserDefaults.standard.object(forKey: "flashWindow") as? Int ?? 15
     clampThreshold = UserDefaults.standard.object(forKey: "clampThreshold") as? Int ?? 10
     skipThreshold = UserDefaults.standard.object(forKey: "skipThreshold") as? Int ?? 5
     notificationEnabled = UserDefaults.standard.object(forKey: "notificationEnabled") as? Bool ?? true
+    hasOnboarded = UserDefaults.standard.object(forKey: "hasOnboarded") as? Bool ?? false
     refresh()
   }
 
@@ -41,6 +43,7 @@ final class config{
     UserDefaults.standard.set(clampThreshold, forKey: "clampThreshold")
     UserDefaults.standard.set(skipThreshold, forKey: "skipThreshold")
     UserDefaults.standard.set(notificationEnabled, forKey: "notificationEnabled")
+    UserDefaults.standard.set(hasOnboarded, forKey: "hasOnboarded")
     refresh()
   }
 
@@ -81,6 +84,11 @@ final class config{
 
   func setSkipThreshold(_ value: Int){
     skipThreshold = value
+    saveSettings()
+  }
+  
+  func setHasOnboarded(_ value: Bool){
+    hasOnboarded = value
     saveSettings()
   }
 }
