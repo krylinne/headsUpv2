@@ -12,10 +12,13 @@ final class delegate: NSObject, NSApplicationDelegate{
     super.init()
   }
   
-  func applicationDidFinishLaunching(_ notification: Notification){
-    registerLaunchAtLogin()
-    onboardingCheck()
+func applicationDidFinishLaunching(_ notification: Notification){
+  //registerLaunchAtLogin()
+  
+  DispatchQueue.main.async { [weak self] in
+    self?.onboardingCheck()
   }
+}
   
   func applicationWillTerminate(_ notification: Notification){
     logger.info("saved \(appCalendar.getIDs().count) calendar IDs")
@@ -29,12 +32,14 @@ final class delegate: NSObject, NSApplicationDelegate{
     appSettings.show()
     
     // Then drop a modal explaining the one non-obvious interaction.
-    let alert = NSAlert()
-    alert.messageText = "Welcome to headsUpv2"
-    alert.informativeText = "Your current or next class appears in the menu bar. Click the label in the menu bar to open the full menu — upcoming events, calendar selection, and settings."
-    alert.alertStyle = .informational
-    alert.addButton(withTitle: "Got it")
-    alert.runModal()
+    let alertWelcome = NSAlert()
+    alertWelcome.messageText = "Welcome to headsUpv2"
+    alertWelcome.informativeText = "Your current or next class appears in the menu bar. Click the label in the menu bar to open the full menu — upcoming events, calendar selection, and settings. \n Also remember to add this app to login items for it to appear every time on startup \n Please remember to select your calendars that you want to ssee the menubar by opening the drop down"
+    alertWelcome.alertStyle = .informational
+    alertWelcome.addButton(withTitle: "Got it")
+    alertWelcome.runModal()
+    
+    appBar.showMenu()
   }
   
   private func registerLaunchAtLogin(){

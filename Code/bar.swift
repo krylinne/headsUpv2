@@ -60,7 +60,7 @@ final class bar{
   func refresh(){
     let prevPeriod: eventPeriod? = calendarRef.prevEvent()
     let nextPeriod: eventPeriod? = calendarRef.nextEvent()
-    setText(computeText(nextPeriod))
+    setText(computeText(nextPeriod,configRef))
     setFlash(computeFlash(nextPeriod, flashWindow))
     setProgress(progressStateCompute(prevPeriod, nextPeriod))
     fire()
@@ -98,6 +98,10 @@ final class bar{
   func fireColor(_ newColor : NSColor?){
     setColor(newColor)
     fire()
+  }
+  
+  func showMenu(){
+    frameWork.button?.performClick(nil)
   }
   
   func flash(_ seconds : Int, _ color1 : NSColor , _ color2 : NSColor? = nil){

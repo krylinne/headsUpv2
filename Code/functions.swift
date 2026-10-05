@@ -32,40 +32,50 @@ func formatDuration(_ seconds: Double) -> String{
   return "\(seconds)s"
 }
 
-func computeText(_ period : eventPeriod?) -> String{
-  guard let periodSafe = period else{
-    return "nothing for now"
-  }
+func computeText(_ period : eventPeriod?, _ configRef: config) -> String{
   
   let now = Date()
   
-  if now <= periodSafe.start {
-    let remaining = periodSafe.start.timeIntervalSince(now)
-    if Int(remaining) == 0 {
-      return "\(periodSafe.name) - starting now"
+  var finalText: String = "▼"
+  
+  guard let periodSafe = period else{
+    if configRef.nextClassNameVisible{
+      finalText += " nothing for now"
     }
-    if Int(remaining) <= 30 {
-      return "\(periodSafe.name) - starting in \(formatDuration(remaining))"
+    return finalText
+  }
+
+  if configRef.nextClassNameVisible{
+    finalText += " \(periodSafe.name)"
+  }
+  
+  if(configRef.countDownVisible){
+    if now <= periodSafe.start {
+      let remaining = periodSafe.start.timeIntervalSince(now)
+      if Int(remaining) == 0 {
+        finalText+=" starting now"
+      }
+      else if Int(remaining) <= 30 {
+        finalText+=" starting in \(formatDuration(remaining))"
+      }
+      else{
+        finalText+=" starts in \(formatDuration(remaining))"
+      }
     }
-    else{
-      return "\(periodSafe.name) — starts in \(formatDuration(remaining))"
+    else if now <= periodSafe.end {
+      let remaining = periodSafe.end.timeIntervalSince(now)
+      if Int(remaining) == 0 {
+        finalText+=" ending now"
+      }
+      else if Int(remaining) <= 30 {
+        finalText+=" ending in \(formatDuration(remaining))"
+      }
+      else{
+        finalText+=" ends in \(formatDuration(remaining))"
+      }
     }
   }
-  else if now <= periodSafe.end {
-    let remaining = periodSafe.end.timeIntervalSince(now)
-    if Int(remaining) == 0 {
-      return "\(periodSafe.name) - ending now"
-    }
-    else if Int(remaining) <= 30 {
-      return "\(periodSafe.name) - ending in \(formatDuration(remaining))"
-    }
-    else{
-      return "\(periodSafe.name) — ends in \(formatDuration(remaining))"
-    }
-  }
-  else{
-    return "nothing for now"
-  }
+  return finalText
 }
 
 func computeFlash(_ period : eventPeriod?, _ flashWindow: Int) -> flashState?{
@@ -355,4 +365,12 @@ func periodStatus(_ event: eventPeriod) -> String{
       return "after"
     }
   }
+}
+
+func compareCalendarTitleAscending(_ a: EKCalendar, _ b: EKCalendar) -> Bool{
+  return a.title.localizedCaseInsensitiveCompare(b.title) == .orderedAscending
+}
+
+func compareAccountTitleAscending(_ a: EKSource, _ b: EKSource) -> Bool{
+  return a.title.localizedCaseInsensitiveCompare(b.title) == .orderedAscending
 }

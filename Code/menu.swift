@@ -229,7 +229,7 @@ final class calendarSelectMenu{  //feature flag "no calendars selected / fiting 
     
     var assign: Int = 0
     let selectedIDs = calendarRef.getIDs()
-    for currentAccount in calendarRef.store.sources{
+    for currentAccount in calendarRef.store.sources.sorted(by: compareAccountTitleAscending){
       if(currentAccount.calendars(for: .event).isEmpty){
         continue
       }
@@ -242,7 +242,7 @@ final class calendarSelectMenu{  //feature flag "no calendars selected / fiting 
       
       frameWork.addItem(headerAccount)
       
-      for currentCalendar in currentAccount.calendars(for: .event){
+      for currentCalendar in currentAccount.calendars(for: .event).sorted(by: compareCalendarTitleAscending){
         var key: String = ""
         if assign < 10 {
           key = "\(assign)"

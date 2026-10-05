@@ -4,46 +4,42 @@ A macOS menu bar app that shows your current or upcoming class from Calendar.app
 
 ## Features
 
-- Menu bar text with a live countdown ("CS101 — in 15m", "Physics — ends in 45m")
+- Menu bar label with live countdown ("CS101 — in 15m", "Physics — ends in 45m")
+- Progress underline that fills across the event duration
+- Flashes red/green approaching event boundaries
+- User notifications a configurable number of minutes before class
 - Reads directly from EventKit — no separate config file for events
-- Runs as a background agent (no dock icon)
-- Refresh every second, render every 100 ms for a smooth countdown
+- Runs as a background agent (no Dock icon)
 
 ## Requirements
 
 - macOS 14 (Sonoma) or later
 - A calendar containing your class schedule
 
-## Build & Run
+## Build & Install
 
-    swift run
+    ./compile.sh
 
-## Package as a .app
-
-    ./build-app.sh
-    open headsUpv2.app
-
-Quit with:
-
-    pkill headsUpv2
+Installs to `/Applications/headsUpv2.app`. Self-signed, so first launch requires
+right-click → Open. Add to Login Items manually via the Settings window.
 
 ## Configuration
 
-Edit `code/main.swift` and set the calendar name:
-
-    let data = calendarDB(calendarName: "Calendar")
-
-Use the exact calendar name from Calendar.app's left sidebar. If no calendar
-matches, no events are queried.
+All configuration is done through the Settings window (click the menu bar label,
+then Calendars → Settings). Settings persist to `~/Library/Preferences/com.krylinne.headsupv2.plist`.
 
 ## Structure
 
     code/
-      main.swift             — entry point, object wiring
-      bar.swift              — menu bar status item, text + color rendering
-      calendar.swift         — EventKit wrapper, event fetching
-      foundationTypes.swift  — event structs
-      functions.swift        — free functions (sort, format, bar text)
-      tick.swift             — two-rate ticker: 1 Hz data, 10 Hz render
-      updater.swift          — bridges calendarDB → menuBar
-      startDebug.swift       — background stdin loop for debug commands
+      main.swift              — entry point, object wiring
+      bar.swift               — menu bar status item, text + color rendering
+      calendar.swift          — EventKit wrapper
+      config.swift            — UserDefaults-backed settings + refresh fan-out
+      delegate.swift          — app lifecycle, launch-at-login, onboarding
+      foundationTypes.swift   — value structs
+      functions.swift         — free functions
+      menu.swift              — main menu + calendar select + hints submenus
+      notification.swift      — UNUserNotificationCenter scheduling
+      settings.swift          — AppKit settings window
+      ticker.swift            — multi-rate timer loop
+      startDebug.swift        — stdin debug commands

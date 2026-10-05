@@ -8,6 +8,8 @@ final class config{
   private(set) var skipThreshold: Int = 5
   private(set) var notificationEnabled: Bool = true
   private(set) var hasOnboarded: Bool = false
+  private(set) var nextClassNameVisible: Bool = true
+  private(set) var countDownVisible: Bool = true
 
   private var componentRefresh: [() -> Void] = []
   
@@ -33,6 +35,8 @@ final class config{
     skipThreshold = UserDefaults.standard.object(forKey: "skipThreshold") as? Int ?? 5
     notificationEnabled = UserDefaults.standard.object(forKey: "notificationEnabled") as? Bool ?? true
     hasOnboarded = UserDefaults.standard.object(forKey: "hasOnboarded") as? Bool ?? false
+    nextClassNameVisible = UserDefaults.standard.object(forKey: "nextClassNameVisible") as? Bool ?? true
+    countDownVisible = UserDefaults.standard.object(forKey: "countDownVisible") as? Bool ?? true
     refresh()
   }
 
@@ -44,6 +48,8 @@ final class config{
     UserDefaults.standard.set(skipThreshold, forKey: "skipThreshold")
     UserDefaults.standard.set(notificationEnabled, forKey: "notificationEnabled")
     UserDefaults.standard.set(hasOnboarded, forKey: "hasOnboarded")
+    UserDefaults.standard.set(nextClassNameVisible, forKey: "nextClassNameVisible")
+    UserDefaults.standard.set(countDownVisible, forKey: "countDownVisible")
     refresh()
   }
 
@@ -89,6 +95,16 @@ final class config{
   
   func setHasOnboarded(_ value: Bool){
     hasOnboarded = value
+    saveSettings()
+  }
+  
+  func setNextClassNameVisible(_ value: Bool){
+    nextClassNameVisible = value
+    saveSettings()
+  }
+
+  func setCountDownVisible(_ value: Bool){
+    countDownVisible = value
     saveSettings()
   }
 }

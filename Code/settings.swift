@@ -1,6 +1,8 @@
 import AppKit
+import EventKit
+import ServiceManagement
 
-final class settings: NSObject{
+final class settings: NSObject, NSWindowDelegate{
   private var window: NSWindow?
   private let configRef: config
   private let calendarRef: calendar
@@ -12,6 +14,10 @@ final class settings: NSObject{
   private var skipLabel: NSTextField?
   private var skipStepper: NSStepper?
   private var calendarToggles: [String: NSButton] = [:]
+  private var loginItemDot: NSTextField?
+  private var calendarAccessDot: NSTextField?
+  private var nextClassNameToggle: NSButton?
+  private var countDownToggle: NSButton?
 
   init(config: config, calendar: calendar){
     self.configRef = config
@@ -38,6 +44,7 @@ final class settings: NSObject{
     w.minSize = NSSize(width: 440, height: 320)
     w.center()
     w.contentView = buildContent()
+    w.delegate = self
     return w
   }
 
@@ -46,12 +53,19 @@ final class settings: NSObject{
     window?.makeKeyAndOrderFront(nil)
   }
 
+  // Called when the user returns from System Settings or the TCC prompt.
+  func windowDidBecomeKey(_ notification: Notification){
+    populateControl()
+  }
+
   // MARK: - Sync
 
   // config → controls.
   // Called once from init, and again on every config.refresh.
   func populateControl(){
     notifToggle?.state = configRef.notificationEnabled ? .on : .off
+    nextClassNameToggle?.state = configRef.nextClassNameVisible ? .on : .off
+    countDownToggle?.state = configRef.countDownVisible ? .on : .off
 
     clampLabel?.stringValue = "Remind me \(configRef.clampThreshold) minutes early"
     clampStepper?.integerValue = configRef.clampThreshold
@@ -65,6 +79,18 @@ final class settings: NSObject{
     for (id, toggle) in calendarToggles{
       toggle.state = selected.contains(id) ? .on : .off
     }
+
+    updateDots()
+  }
+
+  // Reads live system status; updates the two indicators.
+  private func updateDots(){
+    let loginOK = (SMAppService.mainApp.status == .enabled)
+    loginItemDot?.textColor = loginOK ? .systemGreen : .systemRed
+
+    let calStatus = EKEventStore.authorizationStatus(for: .event)
+    let calOK = (calStatus == .fullAccess)
+    calendarAccessDot?.textColor = calOK ? .systemGreen : .systemRed
   }
 
   // controls → config.
@@ -75,6 +101,20 @@ final class settings: NSObject{
       let newValue = (t.state == .on)
       if newValue != configRef.notificationEnabled{
         configRef.setNotificationEnabled(newValue)
+      }
+    }
+    
+    if let t = nextClassNameToggle{
+      let newValue = (t.state == .on)
+      if newValue != configRef.nextClassNameVisible{
+        configRef.setNextClassNameVisible(newValue)
+      }
+    }
+    
+    if let t = countDownToggle{
+      let newValue = (t.state == .on)
+      if newValue != configRef.countDownVisible{
+        configRef.setCountDownVisible(newValue)
       }
     }
 
@@ -114,6 +154,10 @@ final class settings: NSObject{
     skipLabel = nil
     skipStepper = nil
     calendarToggles = [:]
+    loginItemDot = nil
+    calendarAccessDot = nil
+    nextClassNameToggle = nil
+    countDownToggle = nil
 
     let stack = NSStackView()
     stack.orientation = .vertical
@@ -135,6 +179,46 @@ final class settings: NSObject{
     )
     openAccounts.bezelStyle = .rounded
     stack.addArrangedSubview(openAccounts)
+
+    stack.addArrangedSubview(separator())
+
+    // ---- Launch on login ----
+    stack.addArrangedSubview(sectionHeader("Launch on login"))
+    stack.addArrangedSubview(wrappingLabel(
+      "Please add launch on login manually through Settings -> Login Items"
+    ))
+
+    let openLoginItem = NSButton(
+      title: "Open Login Items",
+      target: self,
+      action: #selector(showLoginItem(_:))
+    )
+    openLoginItem.bezelStyle = .rounded
+
+    let loginDot = statusDot()
+    loginItemDot = loginDot
+
+    stack.addArrangedSubview(buttonStatusRow(button: openLoginItem, dot: loginDot))
+
+    stack.addArrangedSubview(separator())
+
+    // ---- Calendar Access ----
+    stack.addArrangedSubview(sectionHeader("Calendar Access"))
+    stack.addArrangedSubview(wrappingLabel(
+      "Calendar Access is needed for the app to know your events \n Remember to click this button again after enabling headsUp in settings to refresh the app"
+    ))
+
+    let openCalendarAccess = NSButton(
+      title: "Request Calendar Access",
+      target: self,
+      action: #selector(requestCalendarAccess(_:))
+    )
+    openCalendarAccess.bezelStyle = .rounded
+
+    let calDot = statusDot()
+    calendarAccessDot = calDot
+
+    stack.addArrangedSubview(buttonStatusRow(button: openCalendarAccess, dot: calDot))
 
     stack.addArrangedSubview(separator())
 
@@ -185,7 +269,7 @@ final class settings: NSObject{
     notif.state = configRef.notificationEnabled ? .on : .off
     notifToggle = notif
     stack.addArrangedSubview(notif)
-
+    
     // Clamp row
     let clampLbl = NSTextField(labelWithString: "Remind me \(configRef.clampThreshold) minutes early")
     clampLbl.font = .systemFont(ofSize: NSFont.systemFontSize)
@@ -227,6 +311,32 @@ final class settings: NSObject{
     skipRow.alignment = .centerY
     skipRow.spacing = 8
     stack.addArrangedSubview(skipRow)
+    
+    stack.addArrangedSubview(separator())
+    
+    // ---- Label behaviour ----
+    stack.addArrangedSubview(sectionHeader("Label behaviour"))
+    stack.addArrangedSubview(wrappingLabel(
+      "Choose what appears in the menu bar label."
+    ))
+    
+    let nameToggle = NSButton(
+      checkboxWithTitle: "Show next class name",
+      target: self,
+      action: #selector(nextClassNameVisibilityToggled(_:))
+    )
+    nameToggle.state = configRef.nextClassNameVisible ? .on : .off
+    nextClassNameToggle = nameToggle
+    stack.addArrangedSubview(nameToggle)
+    
+    let countDownBtn = NSButton(
+      checkboxWithTitle: "Show countdown",
+      target: self,
+      action: #selector(countDownVisibilityToggled(_:))
+    )
+    countDownBtn.state = configRef.countDownVisible ? .on : .off
+    countDownToggle = countDownBtn
+    stack.addArrangedSubview(countDownBtn)
 
     // ---- Scroll wrapper ----
     let document = FlippedView()
@@ -278,6 +388,21 @@ final class settings: NSObject{
     return box
   }
 
+  private func statusDot() -> NSTextField{
+    let dot = NSTextField(labelWithString: "●")
+    dot.font = .systemFont(ofSize: NSFont.systemFontSize)
+    dot.textColor = .systemRed
+    return dot
+  }
+
+  private func buttonStatusRow(button: NSButton, dot: NSTextField) -> NSStackView{
+    let row = NSStackView(views: [button, dot])
+    row.orientation = .horizontal
+    row.alignment = .centerY
+    row.spacing = 8
+    return row
+  }
+
   // MARK: - Actions
   // Each action just calls syncControl(). syncControl writes to config,
   // which fires config.refresh → populateControl, which reads config
@@ -289,11 +414,38 @@ final class settings: NSObject{
     }
   }
 
+  @objc private func showLoginItem(_ sender: NSButton){
+    if let url = URL(string: "x-apple.systempreferences:com.apple.LoginItems-Settings.extension"){
+      NSWorkspace.shared.open(url)
+    }
+    // windowDidBecomeKey will refresh the dot when the user returns.
+  }
+
+  @objc private func requestCalendarAccess(_ sender: NSButton){
+    calendarRef.requestAccess()
+    if let url = URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_Calendars"){
+      NSWorkspace.shared.open(url)
+    }
+    // The TCC prompt is async; refresh the dot after it settles.
+    DispatchQueue.main.asyncAfter(deadline: .now() + 1.0){ [weak self] in
+      self?.updateDots()
+    }
+    
+  }
+
   @objc private func calendarToggled(_ sender: NSButton){
     syncControl()
   }
 
   @objc private func notificationToggled(_ sender: NSButton){
+    syncControl()
+  }
+  
+  @objc private func countDownVisibilityToggled(_ sender: NSButton){
+    syncControl()
+  }
+  
+  @objc private func nextClassNameVisibilityToggled(_ sender: NSButton){
     syncControl()
   }
 

@@ -9,6 +9,7 @@ final class calendar{
     return eventPeriods.filter { $0.end >= now }
   }
   private(set) var eventAllDays: [eventAllDay] = []
+  
   private var calendarIDList: [String]{
     configRef.calendarIDs
   }
@@ -29,8 +30,12 @@ final class calendar{
     config.addRefresh { [weak self] in
       self?.refresh()
     }
-    store.requestFullAccessToEvents(completion: errorHandle)
+    requestAccess()
     refresh()
+  }
+  
+  func requestAccess(){
+    store.requestFullAccessToEvents(completion: errorHandle)
   }
   
   func getIDs()-> [String]{
