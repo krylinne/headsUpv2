@@ -51,7 +51,7 @@ func dumpToday(){
   var allDayCount = 0
   for d in appCalendar.eventAllDays{
     if(cal.isDate(d.date, inSameDayAs: now)){
-      print("  • \(d.name)  @ \(d.date)")
+      print("  • \(d.name) (display: \(d.displayName))  @ \(d.date)")
       allDayCount += 1
     }
   }
@@ -61,7 +61,7 @@ func dumpToday(){
   var periodCount = 0
   for p in appCalendar.eventPeriods{
     if(p.end < now){ continue }
-    print("  \(p.start) — \(p.end)  \(p.name)")
+    print("  \(p.start) — \(p.end)  \(p.name)  (display: \(p.displayName))")
     periodCount += 1
   }
   if(periodCount == 0){ print("  (none)") }

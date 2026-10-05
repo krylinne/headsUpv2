@@ -46,7 +46,7 @@ func computeText(_ period : eventPeriod?, _ configRef: config) -> String{
   }
 
   if configRef.nextClassNameVisible{
-    finalText += " \(periodSafe.name)"
+    finalText += " \(periodSafe.displayName)"
   }
   
   if(configRef.countDownVisible){
@@ -222,17 +222,21 @@ func verifiedCalendars(allCalendars store: [EKCalendar] , searchCalendars select
   return searchScope
 }
 
-func writeEvents(periodList writePeriods: inout [eventPeriod], allDayList writeAllDays: inout [eventAllDay], eventList raw: [EKEvent]){
+func writeEvents(periodList writePeriods: inout [eventPeriod], allDayList writeAllDays: inout [eventAllDay], eventList raw: [EKEvent], configRef: config){
   
   writePeriods.removeAll()
   writeAllDays.removeAll()
   
   let sorted = raw.sorted(by: compareStartDateAscending)
   for currentItem in sorted{
+    let rawName = currentItem.title ?? "(untitled)"
+    let displayName = configRef.eventAliasDict[rawName] ?? rawName
+    
     if(currentItem.isAllDay){
       writeAllDays.append(eventAllDay(
         ID: currentItem.calendarItemIdentifier,
-        name: currentItem.title ?? "(untitled)",
+        name: rawName,
+        displayName: displayName,
         location: currentItem.location,
         date: currentItem.startDate
       ))
@@ -240,11 +244,12 @@ func writeEvents(periodList writePeriods: inout [eventPeriod], allDayList writeA
     else{
       writePeriods.append(eventPeriod(
         ID: currentItem.calendarItemIdentifier,
-        name: currentItem.title ?? "(untitled)",
+        name: rawName,
+        displayName: displayName,
         location: currentItem.location,
         start: currentItem.startDate,
         end: currentItem.endDate
-        ))
+      ))
     }
   }
 }

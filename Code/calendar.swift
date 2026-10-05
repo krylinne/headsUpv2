@@ -88,7 +88,7 @@ final class calendar{
     let raw = assembleEvents(now, searchScope, store)
     
     //time to move stuff in
-    writeEvents(periodList : &eventPeriods, allDayList: &eventAllDays, eventList: raw)
+    writeEvents(periodList : &eventPeriods, allDayList: &eventAllDays, eventList: raw, configRef: configRef)
   }
   
   func nextEvent() -> eventPeriod?{
@@ -115,11 +115,11 @@ final class calendar{
     var signature: String = ""
     
     for allDay in eventAllDays{
-      signature += "A|\(allDay.name)|\(allDay.date.timeIntervalSince1970);"
+      signature += "A|\(allDay.displayName)|\(allDay.date.timeIntervalSince1970);"
     }
     for period in eventPeriods{
-      signature += "PS|\(period.name)|\(period.start.timeIntervalSince1970);"
-      signature += "PE|\(period.name)|\(period.end.timeIntervalSince1970)"
+      signature += "PS|\(period.displayName)|\(period.start.timeIntervalSince1970);"
+      signature += "PE|\(period.displayName)|\(period.end.timeIntervalSince1970)"
     }
     
     let next = nextEvent()

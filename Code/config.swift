@@ -10,6 +10,7 @@ final class config{
   private(set) var hasOnboarded: Bool = false
   private(set) var nextClassNameVisible: Bool = true
   private(set) var countDownVisible: Bool = true
+  private(set) var eventAliasDict: [String:String] = [:]
 
   private var componentRefresh: [() -> Void] = []
   
@@ -37,6 +38,7 @@ final class config{
     hasOnboarded = UserDefaults.standard.object(forKey: "hasOnboarded") as? Bool ?? false
     nextClassNameVisible = UserDefaults.standard.object(forKey: "nextClassNameVisible") as? Bool ?? true
     countDownVisible = UserDefaults.standard.object(forKey: "countDownVisible") as? Bool ?? true
+    eventAliasDict = UserDefaults.standard.dictionary(forKey: "eventAliasDict") as? [String:String] ?? [:]
     refresh()
   }
 
@@ -50,6 +52,7 @@ final class config{
     UserDefaults.standard.set(hasOnboarded, forKey: "hasOnboarded")
     UserDefaults.standard.set(nextClassNameVisible, forKey: "nextClassNameVisible")
     UserDefaults.standard.set(countDownVisible, forKey: "countDownVisible")
+    UserDefaults.standard.set(eventAliasDict, forKey: "eventAliasDict")
     refresh()
   }
 
@@ -105,6 +108,15 @@ final class config{
 
   func setCountDownVisible(_ value: Bool){
     countDownVisible = value
+    saveSettings()
+  }
+  func setAlias(_ key: String, _ value: String?){
+    if let valueSafe = value{
+      eventAliasDict[key] = valueSafe
+    }
+    else{
+      eventAliasDict.removeValue(forKey: key)
+    }
     saveSettings()
   }
 }

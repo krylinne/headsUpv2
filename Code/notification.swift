@@ -106,7 +106,7 @@ final class notification{
       let actualLead = Int(event.start.timeIntervalSince(fireDate) / 60)
       
       let content = UNMutableNotificationContent()
-      content.title = event.name
+      content.title = event.displayName
       if let location = event.location {
         content.body = "Starts in \(actualLead) minutes, please proceed to \(location)"
       } else {

@@ -4,6 +4,7 @@ import AppKit
 struct eventPeriod{
   var ID: String
   var name: String
+  var displayName: String
   var location: String?
   var start: Date
   var end: Date
@@ -24,6 +25,7 @@ struct eventPeriod{
 struct eventAllDay{
   var ID: String
   var name: String
+  var displayName: String
   var location: String?
   var date: Date
 }

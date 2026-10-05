@@ -18,6 +18,7 @@ final class settings: NSObject, NSWindowDelegate{
   private var calendarAccessDot: NSTextField?
   private var nextClassNameToggle: NSButton?
   private var countDownToggle: NSButton?
+  private var aliasEditor: ListEditor?
 
   init(config: config, calendar: calendar){
     self.configRef = config
@@ -81,6 +82,7 @@ final class settings: NSObject, NSWindowDelegate{
     }
 
     updateDots()
+    reloadAliasRows()
   }
 
   // Reads live system status; updates the two indicators.
@@ -103,14 +105,14 @@ final class settings: NSObject, NSWindowDelegate{
         configRef.setNotificationEnabled(newValue)
       }
     }
-    
+
     if let t = nextClassNameToggle{
       let newValue = (t.state == .on)
       if newValue != configRef.nextClassNameVisible{
         configRef.setNextClassNameVisible(newValue)
       }
     }
-    
+
     if let t = countDownToggle{
       let newValue = (t.state == .on)
       if newValue != configRef.countDownVisible{
@@ -158,6 +160,7 @@ final class settings: NSObject, NSWindowDelegate{
     calendarAccessDot = nil
     nextClassNameToggle = nil
     countDownToggle = nil
+    aliasEditor = nil
 
     let stack = NSStackView()
     stack.orientation = .vertical
@@ -269,7 +272,7 @@ final class settings: NSObject, NSWindowDelegate{
     notif.state = configRef.notificationEnabled ? .on : .off
     notifToggle = notif
     stack.addArrangedSubview(notif)
-    
+
     // Clamp row
     let clampLbl = NSTextField(labelWithString: "Remind me \(configRef.clampThreshold) minutes early")
     clampLbl.font = .systemFont(ofSize: NSFont.systemFontSize)
@@ -311,15 +314,15 @@ final class settings: NSObject, NSWindowDelegate{
     skipRow.alignment = .centerY
     skipRow.spacing = 8
     stack.addArrangedSubview(skipRow)
-    
+
     stack.addArrangedSubview(separator())
-    
+
     // ---- Label behaviour ----
     stack.addArrangedSubview(sectionHeader("Label behaviour"))
     stack.addArrangedSubview(wrappingLabel(
       "Choose what appears in the menu bar label."
     ))
-    
+
     let nameToggle = NSButton(
       checkboxWithTitle: "Show next class name",
       target: self,
@@ -328,7 +331,7 @@ final class settings: NSObject, NSWindowDelegate{
     nameToggle.state = configRef.nextClassNameVisible ? .on : .off
     nextClassNameToggle = nameToggle
     stack.addArrangedSubview(nameToggle)
-    
+
     let countDownBtn = NSButton(
       checkboxWithTitle: "Show countdown",
       target: self,
@@ -337,6 +340,35 @@ final class settings: NSObject, NSWindowDelegate{
     countDownBtn.state = configRef.countDownVisible ? .on : .off
     countDownToggle = countDownBtn
     stack.addArrangedSubview(countDownBtn)
+
+    stack.addArrangedSubview(separator())
+
+    // ---- Event aliases ----
+    stack.addArrangedSubview(sectionHeader("Event aliases"))
+    stack.addArrangedSubview(wrappingLabel(
+      "Rename events as they appear in the menu bar. Left column is the event's real name."
+    ))
+
+    let editor = ListEditor()
+    editor.onValueEdited = { [weak self] key, value in
+      if value.isEmpty{
+        self?.configRef.setAlias(key, nil)
+      }
+      else{
+        self?.configRef.setAlias(key, value)
+      }
+    }
+    editor.onRemove = { [weak self] key in
+      self?.configRef.setAlias(key, nil)
+    }
+    editor.onAdd = { [weak self] in
+      // No obvious "add" for aliases — every event is already listed.
+      // Optional: focus the selected row's alias field.
+      self?.aliasEditor?.window?.makeFirstResponder(nil)
+    }
+    editor.constrainWidth(400)
+    aliasEditor = editor
+    stack.addArrangedSubview(editor)
 
     // ---- Scroll wrapper ----
     let document = FlippedView()
@@ -403,6 +435,23 @@ final class settings: NSObject, NSWindowDelegate{
     return row
   }
 
+  private func reloadAliasRows(){
+    var seen = Set<String>()
+    var rows: [(key: String, value: String)] = []
+
+    for p in calendarRef.eventPeriods where !seen.contains(p.name){
+      seen.insert(p.name)
+      rows.append((p.name, configRef.eventAliasDict[p.name] ?? ""))
+    }
+    for d in calendarRef.eventAllDays where !seen.contains(d.name){
+      seen.insert(d.name)
+      rows.append((d.name, configRef.eventAliasDict[d.name] ?? ""))
+    }
+    rows.sort { $0.key.localizedCaseInsensitiveCompare($1.key) == .orderedAscending }
+
+    aliasEditor?.setRows(rows)
+  }
+
   // MARK: - Actions
   // Each action just calls syncControl(). syncControl writes to config,
   // which fires config.refresh → populateControl, which reads config
@@ -430,7 +479,6 @@ final class settings: NSObject, NSWindowDelegate{
     DispatchQueue.main.asyncAfter(deadline: .now() + 1.0){ [weak self] in
       self?.updateDots()
     }
-    
   }
 
   @objc private func calendarToggled(_ sender: NSButton){
@@ -440,11 +488,11 @@ final class settings: NSObject, NSWindowDelegate{
   @objc private func notificationToggled(_ sender: NSButton){
     syncControl()
   }
-  
+
   @objc private func countDownVisibilityToggled(_ sender: NSButton){
     syncControl()
   }
-  
+
   @objc private func nextClassNameVisibilityToggled(_ sender: NSButton){
     syncControl()
   }

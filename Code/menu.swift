@@ -105,7 +105,7 @@ final class mainMenu{
     frameWork.addItem(headerAllDay)
     var any: Bool = false
     for currentAllDay in calendarRef.eventAllDays{
-      var entryText:String = currentAllDay.name
+      var entryText:String = currentAllDay.displayName
       if let location = currentAllDay.location {
         entryText += " - \(location)"
       }
@@ -134,7 +134,7 @@ final class mainMenu{
     frameWork.addItem(headerPeriod)
     any = false
     for currentPeriod in calendarRef.eventPeriods{
-      var entryText:String = "\(currentPeriod.name)"
+      var entryText:String = currentPeriod.displayName
       let currentStatus = periodStatus(currentPeriod)
       if(currentStatus == "current"){
         entryText += " - ends at \(currentPeriod.endTime)"
