@@ -7,6 +7,17 @@ SIGNING_IDENTITY="krylinne"
 INSTALL_DIR="/Applications"
 ENTITLEMENTS="${APP_NAME}.entitlements"
 
+# --- FLAG PARSING ---
+RESET=false
+PACKAGE=false
+for arg in "$@"; do
+  case "$arg" in
+    -reset|--reset) RESET=true ;;
+    -package|--package) PACKAGE=true ;;
+    *) echo "Unknown flag: $arg" >&2; exit 1 ;;
+  esac
+done
+
 swift build -c release
 
 rm -rf "${APP_NAME}.app"
@@ -68,34 +79,37 @@ cp -R "${APP_NAME}.app" "${INSTALL_DIR}/"
 
 echo "Installed to ${INSTALL_DIR}/${APP_NAME}.app"
 
-defaults write "${BUNDLE_ID}" hasOnboarded -bool false
-tccutil reset All "${BUNDLE_ID}"
-
-echo "Reinitialized defaults & permissions"
+if [ "$RESET" = true ]; then
+  defaults write "${BUNDLE_ID}" hasOnboarded -bool false
+  tccutil reset All "${BUNDLE_ID}"
+  echo "Reinitialized defaults & permissions"
+fi
 
 open "${INSTALL_DIR}/${APP_NAME}.app"
 
 echo "Rebooted App"
 
 # --- DMG PACKAGING ---
-echo "Packaging DMG..."
+if [ "$PACKAGE" = true ]; then
+  echo "Packaging DMG..."
 
-DMG_WORK=$(mktemp -d)
-DMG_STAGE="${DMG_WORK}/stage"
-mkdir -p "${DMG_STAGE}"
+  DMG_WORK=$(mktemp -d)
+  DMG_STAGE="${DMG_WORK}/stage"
+  mkdir -p "${DMG_STAGE}"
 
-cp -R "${APP_NAME}.app" "${DMG_STAGE}/"
-cp -R "README.txt" "${DMG_STAGE}/"
-ln -s /Applications "${DMG_STAGE}/Applications"
+  cp -R "${APP_NAME}.app" "${DMG_STAGE}/"
+  cp -R "README.txt" "${DMG_STAGE}/"
+  ln -s /Applications "${DMG_STAGE}/Applications"
 
-rm -f "${APP_NAME}.dmg"
+  rm -f "${APP_NAME}.dmg"
 
-diskutil image create from "${DMG_STAGE}" \
-  --volumeName "${APP_NAME}" \
-  --format UDZO \
-  "${APP_NAME}.dmg" \
-  > /dev/null
+  diskutil image create from "${DMG_STAGE}" \
+    --volumeName "${APP_NAME}" \
+    --format UDZO \
+    "${APP_NAME}.dmg" \
+    > /dev/null
 
-rm -rf "${DMG_WORK}"
+  rm -rf "${DMG_WORK}"
 
-echo "Packaged ${APP_NAME}.dmg"
+  echo "Packaged ${APP_NAME}.dmg"
+fi

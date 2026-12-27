@@ -31,17 +31,22 @@ For a compile check:
 swift build -c release
 ```
 
-To build, sign, install, and package the app:
+To build, sign, install, and launch the app:
 
 ```sh
 ./compile.sh
 ```
 
-This installs to `/Applications/headsUpv2.app` and creates `headsUpv2.dmg`.
-The build is self-signed, so the first launch may require right-click → Open.
+Useful flags:
 
-Note: `compile.sh` resets the app's defaults and Calendar/TCC permissions
-on every run, then relaunches the app.
+```sh
+./compile.sh --reset    # also reset defaults and Calendar/TCC permissions
+./compile.sh --package  # also build headsUpv2.dmg
+./compile.sh --reset --package
+```
+
+The app is installed to `/Applications/headsUpv2.app`. It is self-signed, so the
+first launch may require right-click → Open.
 
 ## Permissions
 
