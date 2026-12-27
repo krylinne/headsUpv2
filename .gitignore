@@ -5,6 +5,10 @@
 *.dSYM/
 .swiftpm/
 Package.resolved
+build/
+DerivedData/
+*.xcuserstate
+*.bak
 *.key
 *.crt
 *.p12

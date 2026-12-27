@@ -4,42 +4,81 @@ A macOS menu bar app that shows your current or upcoming class from Calendar.app
 
 ## Features
 
-- Menu bar label with live countdown ("CS101 — in 15m", "Physics — ends in 45m")
-- Progress underline that fills across the event duration
-- Flashes red/green approaching event boundaries
-- User notifications a configurable number of minutes before class
-- Reads directly from EventKit — no separate config file for events
-- Runs as a background agent (no Dock icon)
+- Menu bar label with the current or next class and a live countdown.
+- Progress underline that fills across the current event.
+- Menu bar flash near event boundaries.
+- User notifications with configurable early-reminder and short-gap skipping.
+- EventKit integration — reads directly from Calendar.app.
+- AppKit Settings window:
+  - Calendar access and Login Item status indicators.
+  - Calendar selection.
+  - Event aliases, with previous/current/next event name suggestions.
+  - Reminder toggle and threshold steppers.
+  - Next-class-name and countdown visibility toggles.
+- Runs as a background agent (`LSUIElement`), with no Dock icon.
 
 ## Requirements
 
-- macOS 14 (Sonoma) or later
-- A calendar containing your class schedule
+- macOS 14 (Sonoma) or later.
+- Xcode command line tools (`swift`, `actool`, `codesign`).
+- A calendar containing your class schedule.
 
 ## Build & Install
 
-    ./compile.sh
+For a compile check:
 
-Installs to `/Applications/headsUpv2.app`. Self-signed, so first launch requires
-right-click → Open. Add to Login Items manually via the Settings window.
+```sh
+swift build -c release
+```
+
+To build, sign, install, and package the app:
+
+```sh
+./compile.sh
+```
+
+This installs to `/Applications/headsUpv2.app` and creates `headsUpv2.dmg`.
+The build is self-signed, so the first launch may require right-click → Open.
+
+Note: `compile.sh` resets the app's defaults and Calendar/TCC permissions
+on every run, then relaunches the app.
+
+## Permissions
+
+Grant Calendar access and notification access when prompted. To launch at login,
+enable `headsUpv2` in System Settings → General → Login Items. The Settings window
+also reports Calendar and Login Item status and provides shortcuts to the relevant
+System Settings panes.
 
 ## Configuration
 
-All configuration is done through the Settings window (click the menu bar label,
-then Calendars → Settings). Settings persist to `~/Library/Preferences/com.krylinne.headsupv2.plist`.
+Open Settings from the menu bar item:
+
+- Click the menu bar label, then choose Calendars → Settings.
+- Or open the menu and press `⌘S`.
+
+Settings persist to
+`~/Library/Preferences/com.krylinne.headsupv2.plist`.
+
+Calendar access and Login Item status are refreshed by system change notifications
+(TCC and Background Task Management), and the title-bar Refresh button can be used
+to re-request Calendar access and refresh the status indicators.
 
 ## Structure
 
-    code/
-      main.swift              — entry point, object wiring
-      bar.swift               — menu bar status item, text + color rendering
-      calendar.swift          — EventKit wrapper
-      config.swift            — UserDefaults-backed settings + refresh fan-out
-      delegate.swift          — app lifecycle, launch-at-login, onboarding
-      foundationTypes.swift   — value structs
-      functions.swift         — free functions
-      menu.swift              — main menu + calendar select + hints submenus
-      notification.swift      — UNUserNotificationCenter scheduling
-      settings.swift          — AppKit settings window
-      ticker.swift            — multi-rate timer loop
-      startDebug.swift        — stdin debug commands
+```text
+Code/
+  main.swift              entry point, object wiring
+  bar.swift               menu bar status item, text, color, progress rendering
+  calendar.swift          EventKit wrapper
+  config.swift            UserDefaults-backed settings + refresh fan-out
+  delegate.swift          app lifecycle, launch-at-login, onboarding
+  foundationTypes.swift   value structs
+  functions.swift         free functions
+  menu.swift              main menu, calendar selection, hints
+  notification.swift      UNUserNotificationCenter scheduling
+  listEditor.swift        legacy alias list editor
+  settings.swift          AppKit settings window and components
+  ticker.swift            multi-rate timer loop
+  startDebug.swift        stdin debug commands
+```

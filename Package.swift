@@ -7,7 +7,8 @@ let package = Package(
     targets: [
         .executableTarget(
             name: "headsUpv2",
-            path: "code"
+            path: "code",
+            exclude: ["settingsold.swift.bak"]
         )
     ]
 )

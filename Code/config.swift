@@ -1,6 +1,6 @@
 import Foundation
 
-final class config{
+final class config: refreshComponent {
   private(set) var calendarIDs: [String] = []
   private(set) var hintsList: [String] = ["Click calendar select to open settings","Outlook Calendars and Apple Calendars are not synced, please sign in your Outlook Account from Settings -> Internet Account","You can use shortcuts to quickly select/deselect calendars"]
   private(set) var flashWindow: Int = 15
@@ -12,20 +12,13 @@ final class config{
   private(set) var countDownVisible: Bool = true
   private(set) var eventAliasDict: [String:String] = [:]
 
-  private var componentRefresh: [() -> Void] = []
-  
-  init(){
+  init() {
+    super.init(nil)
     loadSettings()
   }
 
-  func addRefresh(_ closure: @escaping () -> Void){
-    componentRefresh.append(closure)
-  }
-
-  func refresh(){
-    for closure in componentRefresh{
-      closure()
-    }
+  func addRefresh(_ closure: @escaping () -> Void) {
+    _ = refreshClosure(self, closure)
   }
 
   private func loadSettings(){
@@ -65,6 +58,20 @@ final class config{
     saveSettings()
   }
 
+  func useID(_ ID: String){
+    var ids = calendarIDs
+    guard !ids.contains(ID) else { return }
+    ids.append(ID)
+    writeIDs(ids)
+  }
+
+  func removeID(_ ID: String){
+    var ids = calendarIDs
+    guard ids.contains(ID) else { return }
+    ids.removeAll { $0 == ID }
+    writeIDs(ids)
+  }
+
   func writeFlashWindow(_ value: Int){
     flashWindow = value
     saveSettings()
@@ -95,12 +102,12 @@ final class config{
     skipThreshold = value
     saveSettings()
   }
-  
+
   func setHasOnboarded(_ value: Bool){
     hasOnboarded = value
     saveSettings()
   }
-  
+
   func setNextClassNameVisible(_ value: Bool){
     nextClassNameVisible = value
     saveSettings()
@@ -118,5 +125,26 @@ final class config{
       eventAliasDict.removeValue(forKey: key)
     }
     saveSettings()
+  }
+
+  func renameAlias(_ oldKey: String, to newKey: String){
+    guard !newKey.isEmpty, newKey != oldKey else { return }
+    guard eventAliasDict[newKey] == nil else { return }
+    guard let alias = eventAliasDict.removeValue(forKey: oldKey) else { return }
+    eventAliasDict[newKey] = alias
+    saveSettings()
+  }
+}
+
+private final class refreshClosure: refreshComponent {
+  private let closure: () -> Void
+
+  init(_ parent: refreshComponent,_ closure: @escaping () -> Void) {
+    self.closure = closure
+    super.init( parent)
+  }
+
+  override func refreshSelf() {
+    closure()
   }
 }
